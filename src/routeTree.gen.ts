@@ -9,6 +9,9 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as UpgradeRouteImport } from './routes/upgrade'
+import { Route as SuporteRouteImport } from './routes/suporte'
+import { Route as HistoricoRouteImport } from './routes/historico'
 import { Route as FavoritosRouteImport } from './routes/favoritos'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -17,6 +20,21 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as TemasSlugRouteImport } from './routes/temas.$slug'
 import { Route as ModulosIdRouteImport } from './routes/modulos.$id'
 
+const UpgradeRoute = UpgradeRouteImport.update({
+  id: '/upgrade',
+  path: '/upgrade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuporteRoute = SuporteRouteImport.update({
+  id: '/suporte',
+  path: '/suporte',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoricoRoute = HistoricoRouteImport.update({
+  id: '/historico',
+  path: '/historico',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FavoritosRoute = FavoritosRouteImport.update({
   id: '/favoritos',
   path: '/favoritos',
@@ -59,6 +77,9 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/favoritos': typeof FavoritosRoute
+  '/historico': typeof HistoricoRoute
+  '/suporte': typeof SuporteRoute
+  '/upgrade': typeof UpgradeRoute
   '/modulos/$id': typeof ModulosIdRoute
   '/temas/$slug': typeof TemasSlugRoute
 }
@@ -68,6 +89,9 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/favoritos': typeof FavoritosRoute
+  '/historico': typeof HistoricoRoute
+  '/suporte': typeof SuporteRoute
+  '/upgrade': typeof UpgradeRoute
   '/modulos/$id': typeof ModulosIdRoute
   '/temas/$slug': typeof TemasSlugRoute
 }
@@ -78,6 +102,9 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/favoritos': typeof FavoritosRoute
+  '/historico': typeof HistoricoRoute
+  '/suporte': typeof SuporteRoute
+  '/upgrade': typeof UpgradeRoute
   '/modulos/$id': typeof ModulosIdRoute
   '/temas/$slug': typeof TemasSlugRoute
 }
@@ -89,6 +116,9 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/favoritos'
+    | '/historico'
+    | '/suporte'
+    | '/upgrade'
     | '/modulos/$id'
     | '/temas/$slug'
   fileRoutesByTo: FileRoutesByTo
@@ -98,6 +128,9 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/favoritos'
+    | '/historico'
+    | '/suporte'
+    | '/upgrade'
     | '/modulos/$id'
     | '/temas/$slug'
   id:
@@ -107,6 +140,9 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/favoritos'
+    | '/historico'
+    | '/suporte'
+    | '/upgrade'
     | '/modulos/$id'
     | '/temas/$slug'
   fileRoutesById: FileRoutesById
@@ -117,12 +153,36 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DashboardRoute: typeof DashboardRoute
   FavoritosRoute: typeof FavoritosRoute
+  HistoricoRoute: typeof HistoricoRoute
+  SuporteRoute: typeof SuporteRoute
+  UpgradeRoute: typeof UpgradeRoute
   ModulosIdRoute: typeof ModulosIdRoute
   TemasSlugRoute: typeof TemasSlugRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/upgrade': {
+      id: '/upgrade'
+      path: '/upgrade'
+      fullPath: '/upgrade'
+      preLoaderRoute: typeof UpgradeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/suporte': {
+      id: '/suporte'
+      path: '/suporte'
+      fullPath: '/suporte'
+      preLoaderRoute: typeof SuporteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/historico': {
+      id: '/historico'
+      path: '/historico'
+      fullPath: '/historico'
+      preLoaderRoute: typeof HistoricoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/favoritos': {
       id: '/favoritos'
       path: '/favoritos'
@@ -181,6 +241,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   DashboardRoute: DashboardRoute,
   FavoritosRoute: FavoritosRoute,
+  HistoricoRoute: HistoricoRoute,
+  SuporteRoute: SuporteRoute,
+  UpgradeRoute: UpgradeRoute,
   ModulosIdRoute: ModulosIdRoute,
   TemasSlugRoute: TemasSlugRoute,
 }
