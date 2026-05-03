@@ -300,7 +300,9 @@ function ModuloPage() {
                   </div>
 
                   {!activeLocked && userId && (
-                    <LessonExtras lessonId={active.id} userId={userId} isAdmin={isAdmin} />
+                    <Suspense fallback={null}>
+                      <LessonExtras lessonId={active.id} userId={userId} isAdmin={isAdmin} />
+                    </Suspense>
                   )}
                 </div>
               )}
