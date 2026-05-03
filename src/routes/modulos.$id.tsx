@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, lazy, Suspense } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,7 @@ import { ArrowLeft, PlayCircle, Clock, Check, Heart, Lock, Sparkles, Menu, X } f
 import { useUserTier } from "@/hooks/useUserTier";
 import { tierAllows, type Tier } from "@/lib/tier";
 import { toast } from "sonner";
-import confetti from "canvas-confetti";
-import { LessonExtras } from "@/components/LessonExtras";
+const LessonExtras = lazy(() => import("@/components/LessonExtras").then((m) => ({ default: m.LessonExtras })));
 
 type Lesson = {
   id: string; title: string; description: string | null;
@@ -95,6 +94,7 @@ function ModuloPage() {
       await supabase.from("lesson_progress").insert({ user_id: userId, lesson_id: active.id });
       setCompleted(new Set(completed).add(active.id));
       toast.success("Aula concluída! 🎉");
+      const { default: confetti } = await import("canvas-confetti");
       const burst = (origin: { x: number; y: number }) =>
         confetti({ particleCount: 80, spread: 75, startVelocity: 45, origin, colors: ["#a78bfa", "#ec4899", "#22d3ee", "#f59e0b"] });
       burst({ x: 0.2, y: 0.7 });
@@ -300,7 +300,9 @@ function ModuloPage() {
                   </div>
 
                   {!activeLocked && userId && (
-                    <LessonExtras lessonId={active.id} userId={userId} isAdmin={isAdmin} />
+                    <Suspense fallback={null}>
+                      <LessonExtras lessonId={active.id} userId={userId} isAdmin={isAdmin} />
+                    </Suspense>
                   )}
                 </div>
               )}
