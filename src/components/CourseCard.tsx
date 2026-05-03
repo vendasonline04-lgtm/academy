@@ -15,12 +15,26 @@ interface CourseCardProps {
   badge?: string;
 }
 
-export function CourseCard({ to, params, title, subtitle, cover_url, tier = "free", locked = false, badge }: CourseCardProps) {
+export function CourseCard({
+  to,
+  params,
+  title,
+  subtitle,
+  cover_url,
+  tier = "free",
+  locked = false,
+  badge,
+}: CourseCardProps) {
   const content = (
-    <div className="group relative w-[200px] shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-gradient-card transition-all hover:-translate-y-1 hover:shadow-glow sm:w-[230px]">
-      <div className="relative aspect-[3/4] w-full overflow-hidden bg-gradient-primary">
+    <div className="group relative w-[170px] shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-gradient-card transition-all hover:-translate-y-1 hover:shadow-glow sm:w-[210px]">
+      <div className="relative aspect-[9/16] w-full overflow-hidden bg-gradient-primary">
         {cover_url ? (
-          <img src={cover_url} alt={title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+          <img
+            src={cover_url}
+            alt={title}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            loading="lazy"
+          />
         ) : (
           <div className="flex h-full items-center justify-center">
             <PlayCircle className="h-14 w-14 text-primary-foreground/80" />
@@ -29,7 +43,9 @@ export function CourseCard({ to, params, title, subtitle, cover_url, tier = "fre
         <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/30 to-transparent" />
 
         {tier !== "free" && (
-          <Badge className={`absolute left-3 top-3 ${tier === "premium" ? "bg-gradient-primary text-primary-foreground" : "bg-secondary"}`}>
+          <Badge
+            className={`absolute left-3 top-3 ${tier === "premium" ? "bg-gradient-primary text-primary-foreground" : "bg-secondary"}`}
+          >
             {tier === "premium" ? "✨ Premium" : "Básico"}
           </Badge>
         )}
@@ -50,7 +66,9 @@ export function CourseCard({ to, params, title, subtitle, cover_url, tier = "fre
 
         <div className="absolute inset-x-0 bottom-0 p-4">
           <h3 className="line-clamp-2 text-base font-bold leading-tight">{title}</h3>
-          {subtitle && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{subtitle}</p>}
+          {subtitle && (
+            <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{subtitle}</p>
+          )}
         </div>
       </div>
     </div>
@@ -67,7 +85,10 @@ export function CourseCard({ to, params, title, subtitle, cover_url, tier = "fre
 export function CourseCarousel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mb-10">
-      <h2 className="mb-4 text-2xl font-bold tracking-tight" style={{ fontFamily: "Space Grotesk, sans-serif" }}>
+      <h2
+        className="mb-4 text-2xl font-bold tracking-tight"
+        style={{ fontFamily: "Space Grotesk, sans-serif" }}
+      >
         {title}
       </h2>
       <div className="-mx-4 overflow-x-auto px-4 pb-4 [scrollbar-width:thin]">
