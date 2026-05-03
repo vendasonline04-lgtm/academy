@@ -60,8 +60,7 @@ export function SiteHeader() {
             </>
           ) : (
             <>
-              <Button variant="ghost" onClick={() => navigate({ to: "/auth", search: { mode: "login" } as never })} className="hidden sm:inline-flex">Entrar</Button>
-              <Button onClick={() => navigate({ to: "/auth", search: { mode: "signup" } as never })} className="bg-gradient-primary text-primary-foreground shadow-glow hover:opacity-90">Começar</Button>
+              <Button onClick={() => navigate({ to: "/auth", search: { mode: "login" } as never })}>Entrar</Button>
             </>
           )}
         </div>
