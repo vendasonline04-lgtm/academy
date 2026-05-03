@@ -62,9 +62,25 @@ function AuthPage() {
         navigate({ to: "/dashboard" });
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro inesperado");
+      toast.error(translateAuthError(err));
     } finally { setLoading(false); }
   };
+
+  function translateAuthError(err: unknown): string {
+    const msg = err instanceof Error ? err.message : String(err ?? "");
+    const m = msg.toLowerCase();
+    if (m.includes("weak") || m.includes("easy to guess") || m.includes("pwned")) {
+      return "Esta senha é fraca ou foi encontrada em vazamentos. Escolha outra mais forte.";
+    }
+    if (m.includes("password should be at least")) return "A senha deve ter pelo menos 6 caracteres.";
+    if (m.includes("invalid login credentials")) return "Email ou senha inválidos.";
+    if (m.includes("email not confirmed")) return "Confirme seu email antes de entrar.";
+    if (m.includes("user already registered") || m.includes("already been registered")) return "Este email já está cadastrado.";
+    if (m.includes("invalid email")) return "Email inválido.";
+    if (m.includes("rate limit") || m.includes("too many")) return "Muitas tentativas. Aguarde um momento e tente novamente.";
+    if (m.includes("network")) return "Erro de conexão. Verifique sua internet.";
+    return "Ocorreu um erro. Tente novamente.";
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-12">
