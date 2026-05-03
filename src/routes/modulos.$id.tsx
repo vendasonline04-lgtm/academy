@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, lazy, Suspense } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,7 @@ import { ArrowLeft, PlayCircle, Clock, Check, Heart, Lock, Sparkles, Menu, X } f
 import { useUserTier } from "@/hooks/useUserTier";
 import { tierAllows, type Tier } from "@/lib/tier";
 import { toast } from "sonner";
-import confetti from "canvas-confetti";
-import { LessonExtras } from "@/components/LessonExtras";
+const LessonExtras = lazy(() => import("@/components/LessonExtras").then((m) => ({ default: m.LessonExtras })));
 
 type Lesson = {
   id: string; title: string; description: string | null;
