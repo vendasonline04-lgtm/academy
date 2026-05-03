@@ -51,21 +51,6 @@ function LandingPage() {
             </div>
           </div>
 
-          <div className="mx-auto mt-16 grid max-w-5xl gap-4 md:grid-cols-3">
-            {[
-              { icon: PlayCircle, title: "Aulas em vídeo", desc: "Player profissional Pandavideo, sem anúncios." },
-              { icon: Sparkles, title: "Por temas", desc: "Conteúdo organizado em trilhas claras e objetivas." },
-              { icon: Lock, title: "Acesso seguro", desc: "Login protegido. Apenas membros aprovados." },
-            ].map(({ icon: Icon, title, desc }) => (
-              <div key={title} className="rounded-2xl border border-border/60 bg-gradient-card p-6 shadow-soft">
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-primary shadow-glow">
-                  <Icon className="h-5 w-5 text-primary-foreground" />
-                </div>
-                <h3 className="mb-1 font-bold">{title}</h3>
-                <p className="text-sm text-muted-foreground">{desc}</p>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
