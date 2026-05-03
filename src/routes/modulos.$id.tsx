@@ -94,6 +94,7 @@ function ModuloPage() {
       await supabase.from("lesson_progress").insert({ user_id: userId, lesson_id: active.id });
       setCompleted(new Set(completed).add(active.id));
       toast.success("Aula concluída! 🎉");
+      const { default: confetti } = await import("canvas-confetti");
       const burst = (origin: { x: number; y: number }) =>
         confetti({ particleCount: 80, spread: 75, startVelocity: 45, origin, colors: ["#a78bfa", "#ec4899", "#22d3ee", "#f59e0b"] });
       burst({ x: 0.2, y: 0.7 });
