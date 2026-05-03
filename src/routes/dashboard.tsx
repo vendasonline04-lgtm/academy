@@ -9,6 +9,21 @@ import { tierAllows, type Tier } from "@/lib/tier";
 import { Card } from "@/components/ui/card";
 import { BookOpen } from "lucide-react";
 
+function withTimeout<T>(promise: PromiseLike<T>, ms = 5000): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(null), ms);
+    Promise.resolve(promise)
+      .then((value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      })
+      .catch(() => {
+        window.clearTimeout(timer);
+        resolve(null);
+      });
+  });
+}
+
 type Category = {
   id: string;
   title: string;
@@ -39,45 +54,56 @@ function Dashboard() {
 
   useEffect(() => {
     const init = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) {
+      setLoading(true);
+      const sessionResult = await withTimeout(supabase.auth.getSession(), 3500);
+      if (!sessionResult?.data.session) {
+        setLoading(false);
         navigate({ to: "/auth", search: { mode: "login" } as never });
         return;
       }
-      setUser(data.session.user);
+      setUser(sessionResult.data.session.user);
 
-      const { data: cats } = await supabase
-        .from("categories")
-        .select(
-          "id, title, slug, description, cover_url, access_tier, sort_order, modules(id, title, cover_url, access_tier, sort_order, lessons(count))",
-        )
-        .order("sort_order");
+      const [catsResult, modulesResult, lessonsResult] = await Promise.all([
+        withTimeout(
+          supabase
+            .from("categories")
+            .select("id, title, slug, description, cover_url, access_tier, sort_order")
+            .order("sort_order"),
+        ),
+        withTimeout(
+          supabase
+            .from("modules")
+            .select("id, category_id, title, cover_url, access_tier, sort_order")
+            .order("sort_order"),
+        ),
+        withTimeout(supabase.from("lessons").select("module_id").eq("published", true)),
+      ]);
 
-      const formatted: Category[] = (cats ?? []).map((c) => ({
+      const lessonCounts = new Map<string, number>();
+      (lessonsResult?.data ?? []).forEach((lesson) => {
+        if (lesson.module_id) lessonCounts.set(lesson.module_id, (lessonCounts.get(lesson.module_id) ?? 0) + 1);
+      });
+      const modulesByCategory = new Map<string, Category["modules"]>();
+      (modulesResult?.data ?? []).forEach((m) => {
+        const list = modulesByCategory.get(m.category_id) ?? [];
+        list.push({
+          id: m.id,
+          title: m.title,
+          cover_url: m.cover_url,
+          access_tier: m.access_tier as Tier,
+          lessons_count: lessonCounts.get(m.id) ?? 0,
+        });
+        modulesByCategory.set(m.category_id, list);
+      });
+
+      const formatted: Category[] = (catsResult?.data ?? []).map((c) => ({
         id: c.id,
         title: c.title,
         slug: c.slug,
         description: c.description,
         cover_url: c.cover_url,
         access_tier: c.access_tier as Tier,
-        modules: (
-          (c.modules as {
-            id: string;
-            title: string;
-            cover_url: string | null;
-            access_tier: string;
-            sort_order: number;
-            lessons: { count: number }[];
-          }[]) ?? []
-        )
-          .sort((a, b) => a.sort_order - b.sort_order)
-          .map((m) => ({
-            id: m.id,
-            title: m.title,
-            cover_url: m.cover_url,
-            access_tier: m.access_tier as Tier,
-            lessons_count: m.lessons?.[0]?.count ?? 0,
-          })),
+        modules: modulesByCategory.get(c.id) ?? [],
       }));
       setCategories(formatted);
       setLoading(false);
