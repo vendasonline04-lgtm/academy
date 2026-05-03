@@ -1,0 +1,28 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import type { Tier } from "@/lib/tier";
+
+export function useUserTier() {
+  const [tier, setTier] = useState<Tier>("free");
+  const [userId, setUserId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async (uid: string | null) => {
+      if (!uid) { if (mounted) { setTier("free"); setUserId(null); setLoading(false); } return; }
+      const { data } = await supabase.from("user_subscriptions").select("tier,status,expires_at").eq("user_id", uid).maybeSingle();
+      if (!mounted) return;
+      setUserId(uid);
+      if (data && data.status === "active" && (!data.expires_at || new Date(data.expires_at) > new Date())) {
+        setTier(data.tier as Tier);
+      } else setTier("free");
+      setLoading(false);
+    };
+    supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => load(s?.user.id ?? null));
+    return () => { mounted = false; sub.subscription.unsubscribe(); };
+  }, []);
+
+  return { tier, userId, loading };
+}

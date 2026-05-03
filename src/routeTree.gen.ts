@@ -9,12 +9,37 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as UpgradeRouteImport } from './routes/upgrade'
+import { Route as SuporteRouteImport } from './routes/suporte'
+import { Route as HistoricoRouteImport } from './routes/historico'
+import { Route as FavoritosRouteImport } from './routes/favoritos'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TemasSlugRouteImport } from './routes/temas.$slug'
+import { Route as ModulosIdRouteImport } from './routes/modulos.$id'
 
+const UpgradeRoute = UpgradeRouteImport.update({
+  id: '/upgrade',
+  path: '/upgrade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuporteRoute = SuporteRouteImport.update({
+  id: '/suporte',
+  path: '/suporte',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoricoRoute = HistoricoRouteImport.update({
+  id: '/historico',
+  path: '/historico',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FavoritosRoute = FavoritosRouteImport.update({
+  id: '/favoritos',
+  path: '/favoritos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -40,12 +65,22 @@ const TemasSlugRoute = TemasSlugRouteImport.update({
   path: '/temas/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ModulosIdRoute = ModulosIdRouteImport.update({
+  id: '/modulos/$id',
+  path: '/modulos/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/favoritos': typeof FavoritosRoute
+  '/historico': typeof HistoricoRoute
+  '/suporte': typeof SuporteRoute
+  '/upgrade': typeof UpgradeRoute
+  '/modulos/$id': typeof ModulosIdRoute
   '/temas/$slug': typeof TemasSlugRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +88,11 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/favoritos': typeof FavoritosRoute
+  '/historico': typeof HistoricoRoute
+  '/suporte': typeof SuporteRoute
+  '/upgrade': typeof UpgradeRoute
+  '/modulos/$id': typeof ModulosIdRoute
   '/temas/$slug': typeof TemasSlugRoute
 }
 export interface FileRoutesById {
@@ -61,14 +101,50 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/favoritos': typeof FavoritosRoute
+  '/historico': typeof HistoricoRoute
+  '/suporte': typeof SuporteRoute
+  '/upgrade': typeof UpgradeRoute
+  '/modulos/$id': typeof ModulosIdRoute
   '/temas/$slug': typeof TemasSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/auth' | '/dashboard' | '/temas/$slug'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/dashboard'
+    | '/favoritos'
+    | '/historico'
+    | '/suporte'
+    | '/upgrade'
+    | '/modulos/$id'
+    | '/temas/$slug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/auth' | '/dashboard' | '/temas/$slug'
-  id: '__root__' | '/' | '/admin' | '/auth' | '/dashboard' | '/temas/$slug'
+  to:
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/dashboard'
+    | '/favoritos'
+    | '/historico'
+    | '/suporte'
+    | '/upgrade'
+    | '/modulos/$id'
+    | '/temas/$slug'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/dashboard'
+    | '/favoritos'
+    | '/historico'
+    | '/suporte'
+    | '/upgrade'
+    | '/modulos/$id'
+    | '/temas/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,11 +152,44 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AuthRoute: typeof AuthRoute
   DashboardRoute: typeof DashboardRoute
+  FavoritosRoute: typeof FavoritosRoute
+  HistoricoRoute: typeof HistoricoRoute
+  SuporteRoute: typeof SuporteRoute
+  UpgradeRoute: typeof UpgradeRoute
+  ModulosIdRoute: typeof ModulosIdRoute
   TemasSlugRoute: typeof TemasSlugRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/upgrade': {
+      id: '/upgrade'
+      path: '/upgrade'
+      fullPath: '/upgrade'
+      preLoaderRoute: typeof UpgradeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/suporte': {
+      id: '/suporte'
+      path: '/suporte'
+      fullPath: '/suporte'
+      preLoaderRoute: typeof SuporteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/historico': {
+      id: '/historico'
+      path: '/historico'
+      fullPath: '/historico'
+      preLoaderRoute: typeof HistoricoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/favoritos': {
+      id: '/favoritos'
+      path: '/favoritos'
+      fullPath: '/favoritos'
+      preLoaderRoute: typeof FavoritosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
@@ -116,6 +225,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TemasSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/modulos/$id': {
+      id: '/modulos/$id'
+      path: '/modulos/$id'
+      fullPath: '/modulos/$id'
+      preLoaderRoute: typeof ModulosIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -124,8 +240,22 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AuthRoute: AuthRoute,
   DashboardRoute: DashboardRoute,
+  FavoritosRoute: FavoritosRoute,
+  HistoricoRoute: HistoricoRoute,
+  SuporteRoute: SuporteRoute,
+  UpgradeRoute: UpgradeRoute,
+  ModulosIdRoute: ModulosIdRoute,
   TemasSlugRoute: TemasSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}

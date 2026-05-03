@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       categories: {
         Row: {
+          access_tier: Database["public"]["Enums"]["access_tier"]
           cover_url: string | null
           created_at: string
           description: string | null
@@ -26,6 +27,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          access_tier?: Database["public"]["Enums"]["access_tier"]
           cover_url?: string | null
           created_at?: string
           description?: string | null
@@ -36,6 +38,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          access_tier?: Database["public"]["Enums"]["access_tier"]
           cover_url?: string | null
           created_at?: string
           description?: string | null
@@ -47,13 +50,73 @@ export type Database = {
         }
         Relationships: []
       }
+      lesson_favorites: {
+        Row: {
+          created_at: string
+          id: string
+          lesson_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          lesson_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lesson_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_favorites_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lesson_progress: {
+        Row: {
+          completed_at: string
+          id: string
+          lesson_id: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string
+          id?: string
+          lesson_id: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string
+          id?: string
+          lesson_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_progress_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lessons: {
         Row: {
+          access_tier: Database["public"]["Enums"]["access_tier"]
           category_id: string
           created_at: string
           description: string | null
           duration_seconds: number | null
           id: string
+          module_id: string | null
           panda_embed_url: string
           published: boolean
           sort_order: number
@@ -61,11 +124,13 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          access_tier?: Database["public"]["Enums"]["access_tier"]
           category_id: string
           created_at?: string
           description?: string | null
           duration_seconds?: number | null
           id?: string
+          module_id?: string | null
           panda_embed_url: string
           published?: boolean
           sort_order?: number
@@ -73,11 +138,13 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          access_tier?: Database["public"]["Enums"]["access_tier"]
           category_id?: string
           created_at?: string
           description?: string | null
           duration_seconds?: number | null
           id?: string
+          module_id?: string | null
           panda_embed_url?: string
           published?: boolean
           sort_order?: number
@@ -87,6 +154,57 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "lessons_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lessons_module_id_fkey"
+            columns: ["module_id"]
+            isOneToOne: false
+            referencedRelation: "modules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      modules: {
+        Row: {
+          access_tier: Database["public"]["Enums"]["access_tier"]
+          category_id: string
+          cover_url: string | null
+          created_at: string
+          description: string | null
+          id: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          access_tier?: Database["public"]["Enums"]["access_tier"]
+          category_id: string
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          access_tier?: Database["public"]["Enums"]["access_tier"]
+          category_id?: string
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "modules_category_id_fkey"
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "categories"
@@ -142,11 +260,54 @@ export type Database = {
         }
         Relationships: []
       }
+      user_subscriptions: {
+        Row: {
+          created_at: string
+          expires_at: string | null
+          external_id: string | null
+          id: string
+          payment_provider: string | null
+          started_at: string
+          status: string
+          tier: Database["public"]["Enums"]["access_tier"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string | null
+          external_id?: string | null
+          id?: string
+          payment_provider?: string | null
+          started_at?: string
+          status?: string
+          tier?: Database["public"]["Enums"]["access_tier"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string | null
+          external_id?: string | null
+          id?: string
+          payment_provider?: string | null
+          started_at?: string
+          status?: string
+          tier?: Database["public"]["Enums"]["access_tier"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      get_user_tier: {
+        Args: { _user_id: string }
+        Returns: Database["public"]["Enums"]["access_tier"]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -154,8 +315,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      tier_allows: {
+        Args: {
+          _required: Database["public"]["Enums"]["access_tier"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
+      access_tier: "free" | "basic" | "premium"
       app_role: "admin" | "student"
     }
     CompositeTypes: {
@@ -284,6 +453,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      access_tier: ["free", "basic", "premium"],
       app_role: ["admin", "student"],
     },
   },
