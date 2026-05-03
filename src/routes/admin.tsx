@@ -9,10 +9,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SiteHeader } from "@/components/SiteHeader";
-import { Plus, Trash2, Pencil, X, Save, Users } from "lucide-react";
+import { Plus, Trash2, Pencil, X, Save, Users, GitBranch } from "lucide-react";
 import { toast } from "sonner";
 import type { Tier } from "@/lib/tier";
 import { CoverUpload } from "@/components/CoverUpload";
+import { FlowBuilder } from "@/components/FlowBuilder";
 
 type Category = { id: string; title: string; slug: string; description: string | null; cover_url: string | null; sort_order: number; access_tier: Tier };
 type ModuleRow = { id: string; category_id: string; title: string; description: string | null; cover_url: string | null; sort_order: number; access_tier: Tier };
@@ -208,6 +209,7 @@ function AdminPage() {
           <TabsList>
             <TabsTrigger value="content">Conteúdo</TabsTrigger>
             <TabsTrigger value="users"><Users className="mr-2 h-4 w-4" />Assinaturas</TabsTrigger>
+            <TabsTrigger value="flow"><GitBranch className="mr-2 h-4 w-4" />Visualização</TabsTrigger>
           </TabsList>
 
           <TabsContent value="content" className="mt-6">
@@ -380,6 +382,11 @@ function AdminPage() {
               </div>
             </Card>
           </TabsContent>
+
+          <TabsContent value="flow" className="mt-6">
+            <FlowBuilder />
+          </TabsContent>
+
         </Tabs>
       </main>
     </div>
