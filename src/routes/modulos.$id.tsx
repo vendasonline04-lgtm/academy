@@ -6,15 +6,22 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { SiteHeader } from "@/components/SiteHeader";
-import { ArrowLeft, PlayCircle, Clock, Check, Heart, Lock, Sparkles } from "lucide-react";
+import { ArrowLeft, PlayCircle, Clock, Check, Heart, Lock, Sparkles, Menu, X } from "lucide-react";
 import { useUserTier } from "@/hooks/useUserTier";
 import { tierAllows, type Tier } from "@/lib/tier";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
 import { LessonExtras } from "@/components/LessonExtras";
 
-type Lesson = { id: string; title: string; description: string | null; panda_embed_url: string; duration_seconds: number | null; sort_order: number; access_tier: Tier };
-type ModuleRow = { id: string; title: string; description: string | null; access_tier: Tier; category: { title: string; slug: string } | null };
+type Lesson = {
+  id: string; title: string; description: string | null;
+  panda_embed_url: string; duration_seconds: number | null;
+  sort_order: number; access_tier: Tier;
+};
+type ModuleRow = {
+  id: string; title: string; description: string | null;
+  access_tier: Tier; category: { title: string; slug: string } | null;
+};
 
 export const Route = createFileRoute("/modulos/$id")({
   head: () => ({ meta: [{ title: "Módulo — Área de Membros" }] }),
@@ -38,6 +45,7 @@ function ModuloPage() {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const reload = useCallback(async (uid: string) => {
     const { data: m } = await supabase
@@ -70,7 +78,8 @@ function ModuloPage() {
     const init = async () => {
       const { data } = await supabase.auth.getSession();
       if (!data.session) { navigate({ to: "/auth", search: { mode: "login" } as never }); return; }
-      const { data: r } = await supabase.from("user_roles").select("role").eq("user_id", data.session.user.id).eq("role", "admin").maybeSingle();
+      const { data: r } = await supabase.from("user_roles").select("role")
+        .eq("user_id", data.session.user.id).eq("role", "admin").maybeSingle();
       setIsAdmin(!!r);
       reload(data.session.user.id);
     };
@@ -85,8 +94,7 @@ function ModuloPage() {
     } else {
       await supabase.from("lesson_progress").insert({ user_id: userId, lesson_id: active.id });
       setCompleted(new Set(completed).add(active.id));
-      toast.success("Aula concluída!");
-      // 🎉 confetti
+      toast.success("Aula concluída! 🎉");
       const burst = (origin: { x: number; y: number }) =>
         confetti({ particleCount: 80, spread: 75, startVelocity: 45, origin, colors: ["#a78bfa", "#ec4899", "#22d3ee", "#f59e0b"] });
       burst({ x: 0.2, y: 0.7 });
@@ -107,7 +115,17 @@ function ModuloPage() {
     }
   };
 
-  if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
+  const goNext = () => {
+    if (!active) return;
+    const idx = lessons.findIndex((l) => l.id === active.id);
+    if (idx < lessons.length - 1) setActive(lessons[idx + 1]);
+  };
+
+  if (loading) return (
+    <div className="flex min-h-screen items-center justify-center text-muted-foreground">
+      Carregando...
+    </div>
+  );
 
   if (!mod) return (
     <div className="min-h-screen"><SiteHeader />
@@ -120,6 +138,9 @@ function ModuloPage() {
 
   const moduleLocked = !tierAllows(tier, mod.access_tier);
   const activeLocked = active ? !tierAllows(tier, active.access_tier) : false;
+  const progressPct = lessons.length
+    ? (lessons.filter((l) => completed.has(l.id)).length / lessons.length) * 100
+    : 0;
 
   if (moduleLocked) return (
     <div className="min-h-screen"><SiteHeader />
@@ -128,122 +149,256 @@ function ModuloPage() {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-primary shadow-glow">
             <Lock className="h-8 w-8 text-primary-foreground" />
           </div>
-          <h1 className="text-2xl font-bold">Conteúdo {mod.access_tier === "premium" ? "Premium" : "Básico"}</h1>
+          <h1 className="text-2xl font-bold">
+            Conteúdo {mod.access_tier === "premium" ? "Premium" : "Básico"}
+          </h1>
           <p className="mt-2 text-muted-foreground">Faça upgrade do seu plano para acessar este módulo.</p>
           <Button onClick={() => navigate({ to: "/upgrade" })} className="mt-6 bg-gradient-primary text-primary-foreground">
             <Sparkles className="mr-2 h-4 w-4" /> Fazer Upgrade
           </Button>
-          <Button asChild variant="ghost" className="mt-2"><Link to="/dashboard"><ArrowLeft className="mr-2 h-4 w-4" />Voltar</Link></Button>
+          <Button asChild variant="ghost" className="mt-2">
+            <Link to="/dashboard"><ArrowLeft className="mr-2 h-4 w-4" />Voltar</Link>
+          </Button>
         </Card>
       </main>
     </div>
   );
 
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="container mx-auto px-4 py-6">
-        <Button asChild variant="ghost" size="sm" className="mb-4"><Link to="/dashboard"><ArrowLeft className="mr-2 h-4 w-4" />Voltar ao início</Link></Button>
 
-        <div className="mb-6">
-          {mod.category && <p className="text-sm text-muted-foreground">{mod.category.title}</p>}
-          <h1 className="text-3xl font-bold tracking-tight md:text-4xl" style={{ fontFamily: "Space Grotesk, sans-serif" }}>
-            <span className="text-gradient">{mod.title}</span>
-          </h1>
-          {mod.description && <p className="mt-2 text-muted-foreground">{mod.description}</p>}
+      <main className="flex flex-1 flex-col overflow-hidden">
+        {/* ── Top breadcrumb bar ── */}
+        <div className="border-b border-border/40 bg-background/80 px-4 py-2 backdrop-blur">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm">
+              <Button asChild variant="ghost" size="sm" className="h-8 px-2">
+                <Link to="/dashboard"><ArrowLeft className="mr-1 h-4 w-4" />Início</Link>
+              </Button>
+              {mod.category && (
+                <>
+                  <span className="text-muted-foreground">/</span>
+                  <span className="text-muted-foreground">{mod.category.title}</span>
+                  <span className="text-muted-foreground">/</span>
+                </>
+              )}
+              <span className="font-semibold text-foreground truncate max-w-[180px] sm:max-w-xs">
+                {mod.title}
+              </span>
+            </div>
+
+            {/* mobile sidebar toggle */}
+            <button
+              className="flex items-center gap-1 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium lg:hidden"
+              onClick={() => setSidebarOpen((v) => !v)}
+            >
+              {sidebarOpen ? <X size={14} /> : <Menu size={14} />}
+              <span>Aulas</span>
+            </button>
+          </div>
         </div>
 
         {lessons.length === 0 ? (
-          <Card className="bg-gradient-card p-10 text-center">
-            <p className="text-muted-foreground">Ainda não há aulas neste módulo.</p>
-          </Card>
+          <div className="flex flex-1 items-center justify-center">
+            <Card className="bg-gradient-card p-10 text-center">
+              <p className="text-muted-foreground">Ainda não há aulas neste módulo.</p>
+            </Card>
+          </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr,360px]">
-            <div>
-              <Card className="overflow-hidden border-border/60 shadow-neon">
-                <div className="aspect-video w-full bg-black">
-                  {active && !activeLocked && (
+          <div className="flex flex-1 overflow-hidden">
+            {/* ── Main video area ── */}
+            <div className="flex flex-1 flex-col overflow-y-auto">
+              {/* Video player — responsive, never overflows */}
+              <div className="w-full bg-black">
+                <div
+                  style={{ position: "relative", paddingBottom: "56.25%", height: 0, width: "100%" }}
+                >
+                  {active && !activeLocked ? (
                     <iframe
                       key={active.id}
                       src={active.panda_embed_url}
                       title={active.title}
-                      className="h-full w-full"
+                      style={{
+                        position: "absolute", top: 0, left: 0,
+                        width: "100%", height: "100%", border: "none",
+                      }}
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
                       allowFullScreen
                     />
-                  )}
-                  {active && activeLocked && (
-                    <div className="flex h-full flex-col items-center justify-center gap-3 bg-gradient-card text-center">
+                  ) : active && activeLocked ? (
+                    <div
+                      style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
+                      className="flex flex-col items-center justify-center gap-3 bg-gradient-card"
+                    >
                       <Lock className="h-10 w-10 text-primary" />
-                      <p className="font-semibold">Aula {active.access_tier === "premium" ? "Premium" : "Básica"}</p>
-                      <Button onClick={() => navigate({ to: "/upgrade" })} className="bg-gradient-primary text-primary-foreground">
+                      <p className="font-semibold">
+                        Aula {active.access_tier === "premium" ? "Premium" : "Básica"}
+                      </p>
+                      <Button
+                        onClick={() => navigate({ to: "/upgrade" })}
+                        className="bg-gradient-primary text-primary-foreground"
+                      >
                         <Sparkles className="mr-2 h-4 w-4" /> Fazer Upgrade
                       </Button>
                     </div>
-                  )}
+                  ) : null}
                 </div>
-              </Card>
+              </div>
+
+              {/* Lesson info below video */}
               {active && (
-                <div className="mt-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <h2 className="text-2xl font-bold">{active.title}</h2>
+                <div className="p-4 sm:p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-primary mb-1">
+                        Aula {lessons.findIndex((l) => l.id === active.id) + 1} de {lessons.length}
+                      </p>
+                      <h2 className="text-xl font-bold sm:text-2xl">{active.title}</h2>
+                    </div>
                     {!activeLocked && (
-                      <div className="flex gap-2">
-                        <Button size="sm" variant={completed.has(active.id) ? "default" : "outline"} onClick={toggleComplete} className={completed.has(active.id) ? "bg-gradient-primary text-primary-foreground" : ""}>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant={completed.has(active.id) ? "default" : "outline"}
+                          onClick={toggleComplete}
+                          className={completed.has(active.id) ? "bg-gradient-primary text-primary-foreground" : ""}
+                        >
                           <Check className="mr-1 h-4 w-4" />
-                          {completed.has(active.id) ? "Concluída" : "Marcar como concluída"}
+                          {completed.has(active.id) ? "Concluída" : "Marcar concluída"}
                         </Button>
                         <Button size="sm" variant="outline" onClick={toggleFavorite}>
                           <Heart className={`mr-1 h-4 w-4 ${favorites.has(active.id) ? "fill-current text-primary" : ""}`} />
                           {favorites.has(active.id) ? "Favoritada" : "Favoritar"}
                         </Button>
+                        {lessons.findIndex((l) => l.id === active.id) < lessons.length - 1 && (
+                          <Button size="sm" onClick={goNext} className="bg-gradient-primary text-primary-foreground">
+                            Próxima aula →
+                          </Button>
+                        )}
                       </div>
                     )}
                   </div>
-                  {active.description && <p className="mt-2 whitespace-pre-line text-muted-foreground">{active.description}</p>}
-                  {!activeLocked && userId && <LessonExtras lessonId={active.id} userId={userId} isAdmin={isAdmin} />}
+
+                  {active.description && (
+                    <p className="mb-4 whitespace-pre-line text-muted-foreground text-sm leading-relaxed">
+                      {active.description}
+                    </p>
+                  )}
+
+                  {/* Progress bar — visible only on mobile (sidebar hidden) */}
+                  <div className="mb-4 lg:hidden">
+                    <Card className="border-border/60 bg-gradient-card p-4">
+                      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        Progresso do módulo
+                      </p>
+                      <Progress value={progressPct} className="mt-2" />
+                      <p className="mt-1.5 text-xs text-muted-foreground">
+                        {lessons.filter((l) => completed.has(l.id)).length} de {lessons.length} aulas concluídas
+                      </p>
+                    </Card>
+                  </div>
+
+                  {!activeLocked && userId && (
+                    <LessonExtras lessonId={active.id} userId={userId} isAdmin={isAdmin} />
+                  )}
                 </div>
               )}
             </div>
 
-            <aside className="space-y-2">
-              <Card className="border-border/60 bg-gradient-card p-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Progresso do módulo</p>
-                <Progress value={lessons.length ? (lessons.filter((l) => completed.has(l.id)).length / lessons.length) * 100 : 0} className="mt-3" />
-                <p className="mt-2 text-sm text-muted-foreground">{lessons.filter((l) => completed.has(l.id)).length} de {lessons.length} aulas concluídas</p>
-              </Card>
-              <h3 className="px-1 pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">Aulas ({lessons.length})</h3>
-              <div className="space-y-2">
-                {lessons.map((l, i) => {
-                  const isActive = active?.id === l.id;
-                  const locked = !tierAllows(tier, l.access_tier);
-                  const done = completed.has(l.id);
-                  return (
-                    <button key={l.id} onClick={() => setActive(l)} className={`w-full rounded-xl border p-3 text-left transition-all ${isActive ? "border-primary bg-primary/5 shadow-soft" : "border-border/60 bg-card hover:border-primary/40"}`}>
-                      <div className="flex items-start gap-3">
-                        <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${done ? "bg-gradient-primary shadow-glow" : isActive ? "bg-primary/20" : "bg-muted"}`}>
-                          {locked ? <Lock className="h-4 w-4 text-muted-foreground" /> : done ? <Check className="h-5 w-5 text-primary-foreground" /> : <PlayCircle className={`h-5 w-5 ${isActive ? "text-primary" : "text-muted-foreground"}`} />}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <div className="text-xs font-semibold text-primary">Aula {i + 1}</div>
-                            {l.access_tier !== "free" && (
-                              <Badge className={`text-[10px] px-1.5 py-0 ${l.access_tier === "premium" ? "bg-gradient-primary text-primary-foreground" : "bg-secondary"}`}>
-                                {l.access_tier === "premium" ? "Premium" : "Básico"}
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="truncate font-semibold">{l.title}</div>
-                          {fmt(l.duration_seconds) && (
-                            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                              <Clock className="h-3 w-3" /> {fmt(l.duration_seconds)}
+            {/* ── Sidebar ── */}
+            <aside
+              className={`
+                flex-shrink-0 border-l border-border/60 bg-background
+                overflow-y-auto
+                transition-all duration-300
+                ${sidebarOpen ? "w-full absolute inset-0 z-20 pt-14" : "hidden"}
+                lg:relative lg:flex lg:w-80 lg:flex-col lg:pt-0
+              `}
+            >
+              {/* close button mobile */}
+              {sidebarOpen && (
+                <button
+                  className="absolute top-3 right-3 lg:hidden rounded-full border border-border/60 p-1.5"
+                  onClick={() => setSidebarOpen(false)}
+                >
+                  <X size={16} />
+                </button>
+              )}
+
+              <div className="p-4 space-y-4">
+                {/* Progress card */}
+                <Card className="border-border/60 bg-gradient-card p-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Progresso do módulo
+                  </p>
+                  <Progress value={progressPct} className="mt-2" />
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    {lessons.filter((l) => completed.has(l.id)).length} de {lessons.length} aulas concluídas
+                  </p>
+                </Card>
+
+                {/* Lesson list */}
+                <div>
+                  <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground px-1">
+                    Aulas ({lessons.length})
+                  </h3>
+                  <div className="space-y-2">
+                    {lessons.map((l, i) => {
+                      const isActive = active?.id === l.id;
+                      const locked = !tierAllows(tier, l.access_tier);
+                      const done = completed.has(l.id);
+                      return (
+                        <button
+                          key={l.id}
+                          onClick={() => { setActive(l); setSidebarOpen(false); }}
+                          className={`w-full rounded-xl border p-3 text-left transition-all ${
+                            isActive
+                              ? "border-primary bg-primary/5 shadow-soft"
+                              : "border-border/60 bg-card hover:border-primary/40"
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                              done ? "bg-gradient-primary shadow-glow" : isActive ? "bg-primary/20" : "bg-muted"
+                            }`}>
+                              {locked
+                                ? <Lock className="h-4 w-4 text-muted-foreground" />
+                                : done
+                                  ? <Check className="h-4 w-4 text-primary-foreground" />
+                                  : <PlayCircle className={`h-4 w-4 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
+                              }
                             </div>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-xs font-semibold text-primary">
+                                  Aula {i + 1}
+                                </span>
+                                {l.access_tier !== "free" && (
+                                  <Badge className={`text-[9px] px-1.5 py-0 ${
+                                    l.access_tier === "premium"
+                                      ? "bg-gradient-primary text-primary-foreground"
+                                      : "bg-secondary"
+                                  }`}>
+                                    {l.access_tier === "premium" ? "Premium" : "Básico"}
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="truncate text-sm font-semibold leading-tight mt-0.5">
+                                {l.title}
+                              </div>
+                              {fmt(l.duration_seconds) && (
+                                <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                                  <Clock className="h-3 w-3" /> {fmt(l.duration_seconds)}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </aside>
           </div>
