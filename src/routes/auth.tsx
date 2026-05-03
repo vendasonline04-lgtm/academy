@@ -7,6 +7,16 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Sparkles, Loader2, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
+import { Check, X } from "lucide-react";
+
+function getPasswordChecks(pwd: string) {
+  return {
+    length: pwd.length >= 6,
+    letter: /[a-zA-Z]/.test(pwd),
+    number: /\d/.test(pwd),
+    symbol: /[^a-zA-Z0-9]/.test(pwd),
+  };
+}
 
 type AuthSearch = { mode?: "login" | "signup" };
 
@@ -28,6 +38,9 @@ function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const checks = getPasswordChecks(password);
+  const score = Object.values(checks).filter(Boolean).length;
+  const passwordValid = score === 4;
 
   useEffect(() => { setIsSignup(mode === "signup"); }, [mode]);
 
@@ -41,6 +54,10 @@ function AuthPage() {
     e.preventDefault();
     if (isSignup && password !== confirmPassword) {
       toast.error("As senhas não coincidem");
+      return;
+    }
+    if (isSignup && !passwordValid) {
+      toast.error("A senha não atende aos requisitos.");
       return;
     }
     setLoading(true);
@@ -117,6 +134,31 @@ function AuthPage() {
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
+            {isSignup && (
+              <div className="mt-2 space-y-2">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      score <= 1 ? "bg-destructive" : score === 2 ? "bg-orange-500" : score === 3 ? "bg-yellow-500" : "bg-green-500"
+                    }`}
+                    style={{ width: `${(score / 4) * 100}%` }}
+                  />
+                </div>
+                <ul className="space-y-1 text-xs">
+                  {[
+                    { ok: checks.length, label: "Mínimo de 6 caracteres" },
+                    { ok: checks.letter, label: "Pelo menos uma letra" },
+                    { ok: checks.number, label: "Pelo menos um número" },
+                    { ok: checks.symbol, label: "Pelo menos um símbolo (!@#$...)" },
+                  ].map((r) => (
+                    <li key={r.label} className={`flex items-center gap-2 ${r.ok ? "text-green-600 dark:text-green-500" : "text-muted-foreground"}`}>
+                      {r.ok ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+                      {r.label}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
           {isSignup && (
             <div>
