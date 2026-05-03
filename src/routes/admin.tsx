@@ -12,6 +12,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { Plus, Trash2, Pencil, X, Save, Users } from "lucide-react";
 import { toast } from "sonner";
 import type { Tier } from "@/lib/tier";
+import { CoverUpload } from "@/components/CoverUpload";
 
 type Category = { id: string; title: string; slug: string; description: string | null; cover_url: string | null; sort_order: number; access_tier: Tier };
 type ModuleRow = { id: string; category_id: string; title: string; description: string | null; cover_url: string | null; sort_order: number; access_tier: Tier };
@@ -223,7 +224,7 @@ function AdminPage() {
                       <div><Label>Título</Label><Input value={editCat.title ?? ""} onChange={(e) => setEditCat({ ...editCat, title: e.target.value, slug: editCat.id ? editCat.slug : slugify(e.target.value) })} /></div>
                       <div><Label>Slug</Label><Input value={editCat.slug ?? ""} onChange={(e) => setEditCat({ ...editCat, slug: e.target.value })} /></div>
                       <div><Label>Descrição</Label><Textarea rows={2} value={editCat.description ?? ""} onChange={(e) => setEditCat({ ...editCat, description: e.target.value })} /></div>
-                      <div><Label>Capa (URL)</Label><Input value={editCat.cover_url ?? ""} onChange={(e) => setEditCat({ ...editCat, cover_url: e.target.value })} /></div>
+                      <div><Label>Capa</Label><CoverUpload value={editCat.cover_url} onChange={(url) => setEditCat({ ...editCat, cover_url: url })} folder="categories" /></div>
                       <div className="grid grid-cols-2 gap-2">
                         <div><Label>Ordem</Label><Input type="number" value={editCat.sort_order ?? 0} onChange={(e) => setEditCat({ ...editCat, sort_order: Number(e.target.value) })} /></div>
                         <div><Label>Acesso</Label><TierSelect value={editCat.access_tier ?? "free"} onChange={(v) => setEditCat({ ...editCat, access_tier: v })} /></div>
@@ -259,7 +260,7 @@ function AdminPage() {
                     <div className="space-y-3">
                       <div><Label>Título</Label><Input value={editMod.title ?? ""} onChange={(e) => setEditMod({ ...editMod, title: e.target.value })} /></div>
                       <div><Label>Descrição</Label><Textarea rows={2} value={editMod.description ?? ""} onChange={(e) => setEditMod({ ...editMod, description: e.target.value })} /></div>
-                      <div><Label>Capa (URL)</Label><Input value={editMod.cover_url ?? ""} onChange={(e) => setEditMod({ ...editMod, cover_url: e.target.value })} /></div>
+                      <div><Label>Capa</Label><CoverUpload value={editMod.cover_url} onChange={(url) => setEditMod({ ...editMod, cover_url: url })} folder="modules" /></div>
                       <div className="grid grid-cols-2 gap-2">
                         <div><Label>Ordem</Label><Input type="number" value={editMod.sort_order ?? 0} onChange={(e) => setEditMod({ ...editMod, sort_order: Number(e.target.value) })} /></div>
                         <div><Label>Acesso</Label><TierSelect value={editMod.access_tier ?? "free"} onChange={(v) => setEditMod({ ...editMod, access_tier: v })} /></div>
