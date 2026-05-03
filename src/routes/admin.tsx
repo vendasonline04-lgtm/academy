@@ -384,7 +384,9 @@ function AdminPage() {
           </TabsContent>
 
           <TabsContent value="flow" className="mt-6">
-            <FlowBuilder />
+            <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Carregando...</div>}>
+              <FlowBuilder />
+            </Suspense>
           </TabsContent>
 
         </Tabs>
