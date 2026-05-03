@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { Plus, Trash2, Pencil, X, Save, Users, GitBranch } from "lucide-react";
 import { toast } from "sonner";
 import type { Tier } from "@/lib/tier";
 import { CoverUpload } from "@/components/CoverUpload";
-import { FlowBuilder } from "@/components/FlowBuilder";
+const FlowBuilder = lazy(() => import("@/components/FlowBuilder").then((m) => ({ default: m.FlowBuilder })));
 
 type Category = { id: string; title: string; slug: string; description: string | null; cover_url: string | null; sort_order: number; access_tier: Tier };
 type ModuleRow = { id: string; category_id: string; title: string; description: string | null; cover_url: string | null; sort_order: number; access_tier: Tier };
