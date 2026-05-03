@@ -126,6 +126,11 @@ function AuthPage() {
             {isSignup ? "Entrar" : "Criar conta"}
           </button>
         </p>
+        <p className="mt-3 text-center text-sm">
+          <a href="mailto:contato@areamembros.com" className="font-semibold text-primary hover:underline">
+            Precisa de Ajuda?
+          </a>
+        </p>
       </Card>
     </div>
   );
