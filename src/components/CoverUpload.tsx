@@ -66,7 +66,11 @@ export function CoverUpload({ value, onChange, folder = "covers" }: CoverUploadP
           disabled={uploading}
           onClick={() => inputRef.current?.click()}
         >
-          {uploading ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}
+          {uploading ? (
+            <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+          ) : (
+            <Upload className="mr-1 h-4 w-4" />
+          )}
           {uploading ? "Enviando..." : value ? "Trocar imagem" : "Enviar JPEG/PNG"}
         </Button>
       </div>
