@@ -50,20 +50,15 @@ function Dashboard() {
   const { tier } = useUserTier();
   const [user, setUser] = useState<User | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    let mounted = true;
     const init = async () => {
-      setLoading(true);
-      const sessionResult = await withTimeout(supabase.auth.getSession(), 3500);
-      if (!sessionResult?.data.session) {
-        setLoading(false);
-        navigate({ to: "/auth", search: { mode: "login" } as never });
-        return;
-      }
-      setUser(sessionResult.data.session.user);
+      window.setTimeout(() => mounted && setLoading(false), 1800);
 
-      const [catsResult, modulesResult, lessonsResult] = await Promise.all([
+      const [sessionResult, catsResult, modulesResult, lessonsResult] = await Promise.all([
+        withTimeout(supabase.auth.getSession(), 1200),
         withTimeout(
           supabase
             .from("categories")
@@ -78,6 +73,8 @@ function Dashboard() {
         ),
         withTimeout(supabase.from("lessons").select("module_id").eq("published", true)),
       ]);
+      if (!mounted) return;
+      setUser(sessionResult?.data.session?.user ?? null);
 
       const lessonCounts = new Map<string, number>();
       (lessonsResult?.data ?? []).forEach((lesson) => {
@@ -108,12 +105,12 @@ function Dashboard() {
       setCategories(formatted);
       setLoading(false);
     };
-    init();
+    init().catch(() => mounted && setLoading(false));
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      if (!s) navigate({ to: "/auth", search: { mode: "login" } as never });
+      setUser(s?.user ?? null);
     });
-    return () => sub.subscription.unsubscribe();
-  }, [navigate]);
+    return () => { mounted = false; sub.subscription.unsubscribe(); };
+  }, []);
 
   if (loading)
     return (
