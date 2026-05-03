@@ -106,7 +106,7 @@ function Dashboard() {
                       params={{ id: m.id }}
                       title={m.title}
                       subtitle={`${m.lessons_count} aula${m.lessons_count === 1 ? "" : "s"}`}
-                      cover_url={m.cover_url}
+                      cover_url={m.cover_url || c.cover_url}
                       tier={m.access_tier}
                       locked={locked}
                     />

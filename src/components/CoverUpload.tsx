@@ -46,7 +46,7 @@ export function CoverUpload({ value, onChange, folder = "covers" }: CoverUploadP
     <div className="space-y-2">
       {value ? (
         <div className="relative w-full overflow-hidden rounded-lg border border-border/60">
-          <img src={value} alt="Capa" className="aspect-[3/4] w-full max-w-[160px] object-cover" />
+          <img src={value} alt="Capa" className="aspect-[9/16] w-full max-w-[140px] object-cover" />
           <Button
             type="button"
             size="icon"

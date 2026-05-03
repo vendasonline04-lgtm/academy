@@ -17,8 +17,8 @@ interface CourseCardProps {
 
 export function CourseCard({ to, params, title, subtitle, cover_url, tier = "free", locked = false, badge }: CourseCardProps) {
   const content = (
-    <div className="group relative w-[200px] shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-gradient-card transition-all hover:-translate-y-1 hover:shadow-glow sm:w-[230px]">
-      <div className="relative aspect-[3/4] w-full overflow-hidden bg-gradient-primary">
+    <div className="group relative w-[170px] shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-gradient-card transition-all hover:-translate-y-1 hover:shadow-glow sm:w-[210px]">
+      <div className="relative aspect-[9/16] w-full overflow-hidden bg-gradient-primary">
         {cover_url ? (
           <img src={cover_url} alt={title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
         ) : (
