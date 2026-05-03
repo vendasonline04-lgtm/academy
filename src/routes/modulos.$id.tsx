@@ -4,11 +4,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ArrowLeft, PlayCircle, Clock, Check, Heart, Lock, Sparkles } from "lucide-react";
 import { useUserTier } from "@/hooks/useUserTier";
 import { tierAllows, type Tier } from "@/lib/tier";
 import { toast } from "sonner";
+import confetti from "canvas-confetti";
+import { LessonExtras } from "@/components/LessonExtras";
 
 type Lesson = { id: string; title: string; description: string | null; panda_embed_url: string; duration_seconds: number | null; sort_order: number; access_tier: Tier };
 type ModuleRow = { id: string; title: string; description: string | null; access_tier: Tier; category: { title: string; slug: string } | null };
@@ -34,6 +37,7 @@ function ModuloPage() {
   const [completed, setCompleted] = useState<Set<string>>(new Set());
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const reload = useCallback(async (uid: string) => {
     const { data: m } = await supabase
@@ -66,6 +70,8 @@ function ModuloPage() {
     const init = async () => {
       const { data } = await supabase.auth.getSession();
       if (!data.session) { navigate({ to: "/auth", search: { mode: "login" } as never }); return; }
+      const { data: r } = await supabase.from("user_roles").select("role").eq("user_id", data.session.user.id).eq("role", "admin").maybeSingle();
+      setIsAdmin(!!r);
       reload(data.session.user.id);
     };
     init();
@@ -80,6 +86,12 @@ function ModuloPage() {
       await supabase.from("lesson_progress").insert({ user_id: userId, lesson_id: active.id });
       setCompleted(new Set(completed).add(active.id));
       toast.success("Aula concluída!");
+      // 🎉 confetti
+      const burst = (origin: { x: number; y: number }) =>
+        confetti({ particleCount: 80, spread: 75, startVelocity: 45, origin, colors: ["#a78bfa", "#ec4899", "#22d3ee", "#f59e0b"] });
+      burst({ x: 0.2, y: 0.7 });
+      burst({ x: 0.8, y: 0.7 });
+      setTimeout(() => confetti({ particleCount: 120, spread: 100, origin: { y: 0.6 } }), 200);
     }
   };
 
@@ -189,12 +201,18 @@ function ModuloPage() {
                     )}
                   </div>
                   {active.description && <p className="mt-2 whitespace-pre-line text-muted-foreground">{active.description}</p>}
+                  {!activeLocked && userId && <LessonExtras lessonId={active.id} userId={userId} isAdmin={isAdmin} />}
                 </div>
               )}
             </div>
 
             <aside className="space-y-2">
-              <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Aulas ({lessons.length})</h3>
+              <Card className="border-border/60 bg-gradient-card p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Progresso do módulo</p>
+                <Progress value={lessons.length ? (lessons.filter((l) => completed.has(l.id)).length / lessons.length) * 100 : 0} className="mt-3" />
+                <p className="mt-2 text-sm text-muted-foreground">{lessons.filter((l) => completed.has(l.id)).length} de {lessons.length} aulas concluídas</p>
+              </Card>
+              <h3 className="px-1 pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">Aulas ({lessons.length})</h3>
               <div className="space-y-2">
                 {lessons.map((l, i) => {
                   const isActive = active?.id === l.id;
