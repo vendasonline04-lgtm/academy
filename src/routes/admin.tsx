@@ -224,7 +224,13 @@ function AdminPage() {
                       <div><Label>Título</Label><Input value={editCat.title ?? ""} onChange={(e) => setEditCat({ ...editCat, title: e.target.value, slug: editCat.id ? editCat.slug : slugify(e.target.value) })} /></div>
                       <div><Label>Slug</Label><Input value={editCat.slug ?? ""} onChange={(e) => setEditCat({ ...editCat, slug: e.target.value })} /></div>
                       <div><Label>Descrição</Label><Textarea rows={2} value={editCat.description ?? ""} onChange={(e) => setEditCat({ ...editCat, description: e.target.value })} /></div>
-                      <div><Label>Capa</Label><CoverUpload value={editCat.cover_url} onChange={(url) => setEditCat({ ...editCat, cover_url: url })} folder="categories" /></div>
+                      <div><Label>Capa</Label><CoverUpload value={editCat.cover_url} onChange={async (url) => {
+                        setEditCat({ ...editCat, cover_url: url });
+                        if (editCat.id) {
+                          const { error } = await supabase.from("categories").update({ cover_url: url }).eq("id", editCat.id);
+                          if (error) toast.error(error.message); else { toast.success("Capa salva"); reload(); }
+                        }
+                      }} folder="categories" /></div>
                       <div className="grid grid-cols-2 gap-2">
                         <div><Label>Ordem</Label><Input type="number" value={editCat.sort_order ?? 0} onChange={(e) => setEditCat({ ...editCat, sort_order: Number(e.target.value) })} /></div>
                         <div><Label>Acesso</Label><TierSelect value={editCat.access_tier ?? "free"} onChange={(v) => setEditCat({ ...editCat, access_tier: v })} /></div>
@@ -260,7 +266,13 @@ function AdminPage() {
                     <div className="space-y-3">
                       <div><Label>Título</Label><Input value={editMod.title ?? ""} onChange={(e) => setEditMod({ ...editMod, title: e.target.value })} /></div>
                       <div><Label>Descrição</Label><Textarea rows={2} value={editMod.description ?? ""} onChange={(e) => setEditMod({ ...editMod, description: e.target.value })} /></div>
-                      <div><Label>Capa</Label><CoverUpload value={editMod.cover_url} onChange={(url) => setEditMod({ ...editMod, cover_url: url })} folder="modules" /></div>
+                      <div><Label>Capa</Label><CoverUpload value={editMod.cover_url} onChange={async (url) => {
+                        setEditMod({ ...editMod, cover_url: url });
+                        if (editMod.id) {
+                          const { error } = await supabase.from("modules").update({ cover_url: url }).eq("id", editMod.id);
+                          if (error) toast.error(error.message); else { toast.success("Capa salva"); reload(); }
+                        }
+                      }} folder="modules" /></div>
                       <div className="grid grid-cols-2 gap-2">
                         <div><Label>Ordem</Label><Input type="number" value={editMod.sort_order ?? 0} onChange={(e) => setEditMod({ ...editMod, sort_order: Number(e.target.value) })} /></div>
                         <div><Label>Acesso</Label><TierSelect value={editMod.access_tier ?? "free"} onChange={(v) => setEditMod({ ...editMod, access_tier: v })} /></div>
