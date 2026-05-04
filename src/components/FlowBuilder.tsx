@@ -3,12 +3,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Maximize2, RotateCcw, Plus, X, Save, GitBranch, Loader2, Pencil, Trash2 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { CoverUpload } from "@/components/CoverUpload";
+import { LessonExtras } from "@/components/LessonExtras";
+import { Maximize2, RotateCcw, Plus, X, Save, GitBranch, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 type Tier = "free" | "basic" | "premium";
-type Category = { id: string; title: string; slug: string; description: string | null; sort_order: number; access_tier: Tier };
-type ModuleRow = { id: string; category_id: string; title: string; description: string | null; sort_order: number; access_tier: Tier };
+type Category = { id: string; title: string; slug: string; description: string | null; cover_url: string | null; sort_order: number; access_tier: Tier };
+type ModuleRow = { id: string; category_id: string; title: string; description: string | null; cover_url: string | null; sort_order: number; access_tier: Tier };
 type Lesson = { id: string; module_id: string | null; category_id: string; title: string; duration_seconds: number | null; sort_order: number; published: boolean; access_tier: Tier; panda_embed_url: string };
 
 const NODE_W = 210;
@@ -19,7 +22,20 @@ const ROW_GAP = 114;
 type FlowNode = { id: string; kind: "category" | "module" | "lesson"; label: string; tier: Tier; published?: boolean; childCount: number; x: number; y: number };
 type FlowEdge = { fromId: string; toId: string };
 type FormMode = "create" | "edit";
-type FormState = { mode: FormMode; kind: "category" | "module" | "lesson"; recordId?: string; parentId?: string; categoryId?: string; title: string; tier: Tier; panda_embed_url?: string };
+type FormState = {
+  mode: FormMode;
+  kind: "category" | "module" | "lesson";
+  recordId?: string;
+  parentId?: string;
+  categoryId?: string;
+  title: string;
+  tier: Tier;
+  slug?: string;
+  description?: string;
+  cover_url?: string | null;
+  sort_order?: number;
+  panda_embed_url?: string;
+};
 
 const KIND_STYLE = {
   category: { bg: "#f5f3ff", border: "#7c3aed", accent: "#7c3aed", icon: "📚", label: "Tema" },
@@ -64,9 +80,10 @@ function curvePath(x1: number, y1: number, x2: number, y2: number) {
   return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
 }
 
-function NodeForm({ form, onSave, onClose, onDelete, saving }: {
+function NodeForm({ form, onSave, onClose, onDelete, saving, currentUserId, isAdmin }: {
   form: FormState; onSave: (f: FormState) => void;
   onClose: () => void; onDelete?: () => void; saving: boolean;
+  currentUserId: string; isAdmin: boolean;
 }) {
   const [local, setLocal] = useState(form);
   const s = KIND_STYLE[form.kind];
@@ -74,7 +91,7 @@ function NodeForm({ form, onSave, onClose, onDelete, saving }: {
 
   return (
     <div style={{
-      position: "absolute", top: 16, right: 16, width: 280,
+      position: "absolute", top: 16, right: 16, width: 340, maxHeight: "calc(100% - 32px)", overflowY: "auto",
       background: "#fff", border: `2px solid ${s.border}`,
       borderRadius: 14, padding: 18,
       boxShadow: "0 8px 32px rgba(0,0,0,0.14)", zIndex: 100,
@@ -91,11 +108,35 @@ function NodeForm({ form, onSave, onClose, onDelete, saving }: {
       <div style={{ marginBottom: 10 }}>
         <Label style={{ fontSize: 12, color: "#6b7280" }}>Título</Label>
         <Input autoFocus value={local.title}
-          onChange={(e) => setLocal({ ...local, title: e.target.value })}
-          onKeyDown={(e) => e.key === "Enter" && onSave(local)}
+          onChange={(e) => setLocal({ ...local, title: e.target.value, slug: local.kind === "category" && !isEdit ? slugify(e.target.value) : local.slug })}
           style={{ marginTop: 4, fontSize: 13 }}
           placeholder={`Nome do ${s.label.toLowerCase()}...`} />
       </div>
+
+      {form.kind === "category" && (
+        <div style={{ marginBottom: 10 }}>
+          <Label style={{ fontSize: 12, color: "#6b7280" }}>Slug</Label>
+          <Input value={local.slug ?? ""} onChange={(e) => setLocal({ ...local, slug: e.target.value })}
+            style={{ marginTop: 4, fontSize: 12 }} placeholder="meu-tema" />
+        </div>
+      )}
+
+      {(form.kind === "category" || form.kind === "module") && (
+        <>
+          <div style={{ marginBottom: 10 }}>
+            <Label style={{ fontSize: 12, color: "#6b7280" }}>Descrição</Label>
+            <Textarea rows={2} value={local.description ?? ""} onChange={(e) => setLocal({ ...local, description: e.target.value })}
+              style={{ marginTop: 4, fontSize: 12 }} />
+          </div>
+          <div style={{ marginBottom: 10 }}>
+            <Label style={{ fontSize: 12, color: "#6b7280" }}>Capa</Label>
+            <div style={{ marginTop: 4 }}>
+              <CoverUpload value={local.cover_url ?? null} onChange={(url) => setLocal({ ...local, cover_url: url })}
+                folder={form.kind === "category" ? "categories" : "modules"} />
+            </div>
+          </div>
+        </>
+      )}
 
       {form.kind === "lesson" && (
         <div style={{ marginBottom: 10 }}>
@@ -105,6 +146,13 @@ function NodeForm({ form, onSave, onClose, onDelete, saving }: {
             style={{ marginTop: 4, fontSize: 12 }} placeholder="https://player-vz-..." />
         </div>
       )}
+
+      <div style={{ marginBottom: 10 }}>
+        <Label style={{ fontSize: 12, color: "#6b7280" }}>Ordem</Label>
+        <Input type="number" value={local.sort_order ?? 0}
+          onChange={(e) => setLocal({ ...local, sort_order: Number(e.target.value) })}
+          style={{ marginTop: 4, fontSize: 12 }} />
+      </div>
 
       <div style={{ marginBottom: 14 }}>
         <Label style={{ fontSize: 12, color: "#6b7280" }}>Acesso</Label>
@@ -136,6 +184,12 @@ function NodeForm({ form, onSave, onClose, onDelete, saving }: {
           </Button>
         )}
       </div>
+
+      {isEdit && form.kind === "lesson" && form.recordId && (
+        <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #e5e7eb" }}>
+          <LessonExtras lessonId={form.recordId} userId={currentUserId} isAdmin={isAdmin} />
+        </div>
+      )}
     </div>
   );
 }
@@ -146,6 +200,7 @@ export function FlowBuilder() {
   const [lsns, setLsns] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string>("");
   const [nodes, setNodes] = useState<FlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
   const [pan, setPan] = useState({ x: 40, y: 20 });
@@ -172,6 +227,10 @@ export function FlowBuilder() {
 
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setCurrentUserId(data.user?.id ?? ""));
+  }, []);
+
   const resetLayout = useCallback(() => {
     const { nodes: n, edges: e } = buildLayout(cats, mods, lsns);
     setNodes(n); setEdges(e); setPan({ x: 40, y: 20 }); setZoom(1);
@@ -193,8 +252,12 @@ export function FlowBuilder() {
 
   // ── Open CREATE form ──
   const openCreate = useCallback((kind: FormState["kind"], parentId?: string, categoryId?: string) => {
-    setForm({ mode: "create", kind, parentId, categoryId, title: "", tier: "free", panda_embed_url: "" });
-  }, []);
+    const sortOrder = kind === "category" ? cats.length
+      : kind === "module" ? mods.filter((m) => m.category_id === parentId).length
+      : lsns.filter((l) => l.module_id === parentId).length;
+    setForm({ mode: "create", kind, parentId, categoryId, title: "", tier: "free",
+      panda_embed_url: "", description: "", cover_url: null, slug: "", sort_order: sortOrder });
+  }, [cats, mods, lsns]);
 
   // ── Open EDIT form ──
   const openEdit = useCallback((node: FlowNode) => {
@@ -202,15 +265,18 @@ export function FlowBuilder() {
     if (node.kind === "category") {
       const cat = cats.find((c) => c.id === rid);
       if (!cat) return;
-      setForm({ mode: "edit", kind: "category", recordId: rid, title: cat.title, tier: cat.access_tier });
+      setForm({ mode: "edit", kind: "category", recordId: rid, title: cat.title, tier: cat.access_tier,
+        slug: cat.slug, description: cat.description ?? "", cover_url: cat.cover_url, sort_order: cat.sort_order });
     } else if (node.kind === "module") {
       const mod = mods.find((m) => m.id === rid);
       if (!mod) return;
-      setForm({ mode: "edit", kind: "module", recordId: rid, parentId: mod.category_id, title: mod.title, tier: mod.access_tier });
+      setForm({ mode: "edit", kind: "module", recordId: rid, parentId: mod.category_id, title: mod.title, tier: mod.access_tier,
+        description: mod.description ?? "", cover_url: mod.cover_url, sort_order: mod.sort_order });
     } else {
       const lsn = lsns.find((l) => l.id === rid);
       if (!lsn) return;
-      setForm({ mode: "edit", kind: "lesson", recordId: rid, title: lsn.title, tier: lsn.access_tier, panda_embed_url: lsn.panda_embed_url });
+      setForm({ mode: "edit", kind: "lesson", recordId: rid, parentId: lsn.module_id ?? undefined, categoryId: lsn.category_id,
+        title: lsn.title, tier: lsn.access_tier, panda_embed_url: lsn.panda_embed_url, sort_order: lsn.sort_order });
     }
   }, [cats, mods, lsns]);
 
@@ -221,24 +287,51 @@ export function FlowBuilder() {
     try {
       if (f.mode === "create") {
         if (f.kind === "category") {
-          const { error } = await supabase.from("categories").insert({ title: f.title, slug: slugify(f.title), sort_order: cats.length, access_tier: f.tier });
+          const { error } = await supabase.from("categories").insert({
+            title: f.title, slug: f.slug || slugify(f.title),
+            description: f.description || null, cover_url: f.cover_url ?? null,
+            sort_order: f.sort_order ?? cats.length, access_tier: f.tier,
+          });
           if (error) throw error; toast.success("Tema criado!");
         } else if (f.kind === "module") {
-          const { error } = await supabase.from("modules").insert({ title: f.title, category_id: f.parentId!, sort_order: mods.filter((m) => m.category_id === f.parentId).length, access_tier: f.tier });
+          const { error } = await supabase.from("modules").insert({
+            title: f.title, category_id: f.parentId!,
+            description: f.description || null, cover_url: f.cover_url ?? null,
+            sort_order: f.sort_order ?? mods.filter((m) => m.category_id === f.parentId).length,
+            access_tier: f.tier,
+          });
           if (error) throw error; toast.success("Módulo criado!");
         } else {
-          const { error } = await supabase.from("lessons").insert({ title: f.title, module_id: f.parentId!, category_id: f.categoryId!, panda_embed_url: f.panda_embed_url ?? "", sort_order: lsns.filter((l) => l.module_id === f.parentId).length, published: true, access_tier: f.tier });
+          const { error } = await supabase.from("lessons").insert({
+            title: f.title, module_id: f.parentId!, category_id: f.categoryId!,
+            panda_embed_url: f.panda_embed_url ?? "",
+            sort_order: f.sort_order ?? lsns.filter((l) => l.module_id === f.parentId).length,
+            published: true, access_tier: f.tier,
+          });
           if (error) throw error; toast.success("Aula criada!");
         }
       } else {
         if (f.kind === "category") {
-          const { error } = await supabase.from("categories").update({ title: f.title, access_tier: f.tier }).eq("id", f.recordId!);
+          const { error } = await supabase.from("categories").update({
+            title: f.title, access_tier: f.tier,
+            slug: f.slug || slugify(f.title),
+            description: f.description || null, cover_url: f.cover_url ?? null,
+            sort_order: f.sort_order ?? 0,
+          }).eq("id", f.recordId!);
           if (error) throw error; toast.success("Tema atualizado!");
         } else if (f.kind === "module") {
-          const { error } = await supabase.from("modules").update({ title: f.title, access_tier: f.tier }).eq("id", f.recordId!);
+          const { error } = await supabase.from("modules").update({
+            title: f.title, access_tier: f.tier,
+            description: f.description || null, cover_url: f.cover_url ?? null,
+            sort_order: f.sort_order ?? 0,
+          }).eq("id", f.recordId!);
           if (error) throw error; toast.success("Módulo atualizado!");
         } else {
-          const { error } = await supabase.from("lessons").update({ title: f.title, access_tier: f.tier, panda_embed_url: f.panda_embed_url ?? "" }).eq("id", f.recordId!);
+          const { error } = await supabase.from("lessons").update({
+            title: f.title, access_tier: f.tier,
+            panda_embed_url: f.panda_embed_url ?? "",
+            sort_order: f.sort_order ?? 0,
+          }).eq("id", f.recordId!);
           if (error) throw error; toast.success("Aula atualizada!");
         }
       }
@@ -418,7 +511,7 @@ export function FlowBuilder() {
         </svg>
 
         {/* Form panel */}
-        {form && <NodeForm form={form} saving={saving} onSave={handleSave} onClose={() => setForm(null)} onDelete={form.mode === "edit" ? handleDelete : undefined} />}
+        {form && <NodeForm form={form} saving={saving} onSave={handleSave} onClose={() => setForm(null)} onDelete={form.mode === "edit" ? handleDelete : undefined} currentUserId={currentUserId} isAdmin={true} />}
 
         {/* Empty state */}
         {nodes.length === 0 && (
