@@ -212,7 +212,7 @@ function ModuloPage() {
               {/* Video player — responsive, never overflows */}
               <div className="w-full bg-black">
                 <div
-                  style={{ position: "relative", paddingBottom: "39.375%", height: 0, width: "100%" }}
+                  style={{ position: "relative", paddingBottom: "39%", height: 0, width: "100%" }}
                 >
                   {active && !activeLocked ? (
                     active.panda_embed_url.trim().startsWith("<") ? (
