@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Sparkles, LogOut, Shield, Home, Heart, History, LifeBuoy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 
@@ -11,9 +11,12 @@ export function SiteHeader() {
   const [isAuthed, setIsAuthed] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [tier, setTier] = useState<"free" | "basic" | "premium">("free");
+  const lastCheckedUserId = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
     const check = async (uid?: string) => {
+      if (lastCheckedUserId.current === uid) return;
+      lastCheckedUserId.current = uid;
       if (!uid) { setIsAdmin(false); setTier("free"); return; }
       const [{ data: r }, { data: sub }] = await Promise.all([
         supabase.from("user_roles").select("role").eq("user_id", uid).eq("role", "admin").maybeSingle(),
