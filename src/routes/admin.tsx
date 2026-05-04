@@ -78,6 +78,7 @@ function AdminPage() {
 
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [selectedMod, setSelectedMod] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<string>("content");
 
   const [editCat, setEditCat] = useState<Partial<Category> | null>(null);
   const [editMod, setEditMod] = useState<Partial<ModuleRow> | null>(null);
@@ -229,7 +230,7 @@ function AdminPage() {
       <main className="container mx-auto px-4 py-8">
         <h1 className="mb-6 text-3xl font-bold tracking-tight" style={{ fontFamily: "Space Grotesk, sans-serif" }}>Painel <span className="text-gradient">Admin</span></h1>
 
-        <Tabs defaultValue="content">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList>
             <TabsTrigger value="content">Conteúdo</TabsTrigger>
             <TabsTrigger value="users"><Users className="mr-2 h-4 w-4" />Assinaturas</TabsTrigger>
@@ -407,7 +408,7 @@ function AdminPage() {
 
           <TabsContent value="flow" className="mt-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Carregando...</div>}>
-              <FlowBuilder />
+              <FlowBuilder onRefresh={reload} />
             </Suspense>
           </TabsContent>
 
