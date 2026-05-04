@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { User } from "@supabase/supabase-js";
@@ -8,6 +8,21 @@ import { useUserTier } from "@/hooks/useUserTier";
 import { tierAllows, type Tier } from "@/lib/tier";
 import { Card } from "@/components/ui/card";
 import { BookOpen } from "lucide-react";
+
+function withTimeout<T>(promise: PromiseLike<T>, ms = 5000): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(null), ms);
+    Promise.resolve(promise)
+      .then((value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      })
+      .catch(() => {
+        window.clearTimeout(timer);
+        resolve(null);
+      });
+  });
+}
 
 type Category = {
   id: string;
@@ -31,70 +46,66 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function Dashboard() {
-  const navigate = useNavigate();
   const { tier } = useUserTier();
   const [user, setUser] = useState<User | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let mounted = true;
     const init = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) {
-        navigate({ to: "/auth", search: { mode: "login" } as never });
-        return;
-      }
-      setUser(data.session.user);
+      const [sessionResult, catsResult, modulesResult, lessonsResult] = await Promise.all([
+        withTimeout(supabase.auth.getSession(), 1200),
+        withTimeout(
+          supabase
+            .from("categories")
+            .select("id, title, slug, description, cover_url, access_tier, sort_order")
+            .order("sort_order"),
+        ),
+        withTimeout(
+          supabase
+            .from("modules")
+            .select("id, category_id, title, cover_url, access_tier, sort_order")
+            .order("sort_order"),
+        ),
+        withTimeout(supabase.from("lessons").select("module_id").eq("published", true)),
+      ]);
+      if (!mounted) return;
+      setUser(sessionResult?.data.session?.user ?? null);
 
-      const { data: cats } = await supabase
-        .from("categories")
-        .select(
-          "id, title, slug, description, cover_url, access_tier, sort_order, modules(id, title, cover_url, access_tier, sort_order, lessons(count))",
-        )
-        .order("sort_order");
+      const lessonCounts = new Map<string, number>();
+      (lessonsResult?.data ?? []).forEach((lesson) => {
+        if (lesson.module_id) lessonCounts.set(lesson.module_id, (lessonCounts.get(lesson.module_id) ?? 0) + 1);
+      });
+      const modulesByCategory = new Map<string, Category["modules"]>();
+      (modulesResult?.data ?? []).forEach((m) => {
+        const list = modulesByCategory.get(m.category_id) ?? [];
+        list.push({
+          id: m.id,
+          title: m.title,
+          cover_url: m.cover_url,
+          access_tier: m.access_tier as Tier,
+          lessons_count: lessonCounts.get(m.id) ?? 0,
+        });
+        modulesByCategory.set(m.category_id, list);
+      });
 
-      const formatted: Category[] = (cats ?? []).map((c) => ({
+      const formatted: Category[] = (catsResult?.data ?? []).map((c) => ({
         id: c.id,
         title: c.title,
         slug: c.slug,
         description: c.description,
         cover_url: c.cover_url,
         access_tier: c.access_tier as Tier,
-        modules: (
-          (c.modules as {
-            id: string;
-            title: string;
-            cover_url: string | null;
-            access_tier: string;
-            sort_order: number;
-            lessons: { count: number }[];
-          }[]) ?? []
-        )
-          .sort((a, b) => a.sort_order - b.sort_order)
-          .map((m) => ({
-            id: m.id,
-            title: m.title,
-            cover_url: m.cover_url,
-            access_tier: m.access_tier as Tier,
-            lessons_count: m.lessons?.[0]?.count ?? 0,
-          })),
+        modules: modulesByCategory.get(c.id) ?? [],
       }));
       setCategories(formatted);
-      setLoading(false);
     };
-    init();
+    init().catch(() => undefined);
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      if (!s) navigate({ to: "/auth", search: { mode: "login" } as never });
+      setUser(s?.user ?? null);
     });
-    return () => sub.subscription.unsubscribe();
-  }, [navigate]);
-
-  if (loading)
-    return (
-      <div className="flex min-h-screen items-center justify-center text-muted-foreground">
-        Carregando...
-      </div>
-    );
+    return () => { mounted = false; sub.subscription.unsubscribe(); };
+  }, []);
 
   const name =
     (user?.user_metadata?.full_name as string | undefined) || user?.email?.split("@")[0] || "aluno";
