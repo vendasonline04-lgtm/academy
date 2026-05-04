@@ -222,7 +222,7 @@ function LessonVideoField({ value, onChange }: { value: string; onChange: (v: st
   );
 }
 
-export function FlowBuilder() {
+export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<void> } = {}) {
   const [cats, setCats] = useState<Category[]>([]);
   const [mods, setMods] = useState<ModuleRow[]>([]);
   const [lsns, setLsns] = useState<Lesson[]>([]);
@@ -363,7 +363,7 @@ export function FlowBuilder() {
           if (error) throw error; toast.success("Aula atualizada!");
         }
       }
-      setForm(null); await load();
+      setForm(null); await load(); await onRefresh?.();
     } catch (e: any) { toast.error(e.message ?? "Erro ao salvar"); }
     finally { setSaving(false); }
   }, [cats, mods, lsns, load]);
@@ -379,7 +379,7 @@ export function FlowBuilder() {
       const { error } = await supabase.from(table).delete().eq("id", form.recordId);
       if (error) throw error;
       toast.success("Excluído!");
-      setForm(null); await load();
+      setForm(null); await load(); await onRefresh?.();
     } catch (e: any) { toast.error(e.message ?? "Erro ao excluir"); }
     finally { setSaving(false); }
   }, [form, load]);
