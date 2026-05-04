@@ -269,11 +269,11 @@ function AdminPage() {
                 <div className="space-y-2">
                   {categories.map((c) => (
                     <div key={c.id} className={`flex items-center gap-2 rounded-lg border p-2 ${selectedCat === c.id ? "border-primary bg-primary/5" : "border-border/60"}`}>
-                      <button onClick={() => { setSelectedCat(c.id); setSelectedMod(null); }} className="flex-1 text-left">
+                      <button onClick={() => { setSelectedCat(c.id); setSelectedMod(null); setEditMod(null); setEditLesson(null); }} className="flex-1 text-left">
                         <div className="font-semibold text-sm">{c.title}</div>
                         <div className="text-xs text-muted-foreground">{c.access_tier !== "free" && `[${c.access_tier}] `}{modules.filter(m => m.category_id === c.id).length} mód.</div>
                       </button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(c.id); setSelectedMod(null); setEditCat(c); }}><Pencil className="h-3 w-3" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(c.id); setSelectedMod(null); setEditMod(null); setEditLesson(null); setEditCat(c); }}><Pencil className="h-3 w-3" /></Button>
                       <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteCategory(c.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                     </div>
                   ))}
@@ -304,11 +304,11 @@ function AdminPage() {
                 <div className="space-y-2">
                   {selectedCat && modulesForSelected.map((m) => (
                     <div key={m.id} className={`flex items-center gap-2 rounded-lg border p-2 ${selectedMod === m.id ? "border-primary bg-primary/5" : "border-border/60"}`}>
-                      <button onClick={() => setSelectedMod(m.id)} className="flex-1 text-left">
+                      <button onClick={() => { setSelectedMod(m.id); setEditCat(null); setEditLesson(null); }} className="flex-1 text-left">
                         <div className="font-semibold text-sm">{m.title}</div>
                         <div className="text-xs text-muted-foreground">{m.access_tier !== "free" && `[${m.access_tier}] `}{lessons.filter(l => l.module_id === m.id).length} aulas</div>
                       </button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(m.category_id); setSelectedMod(m.id); setEditMod(m); }}><Pencil className="h-3 w-3" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(m.category_id); setSelectedMod(m.id); setEditCat(null); setEditLesson(null); setEditMod(m); }}><Pencil className="h-3 w-3" /></Button>
                       <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteModule(m.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                     </div>
                   ))}
@@ -351,7 +351,7 @@ function AdminPage() {
                         <div className="font-semibold text-sm">{l.title}</div>
                         <div className="text-xs text-muted-foreground">{l.access_tier !== "free" && `[${l.access_tier}] `}{!l.published && "Rascunho"}</div>
                       </div>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(l.category_id); setSelectedMod(l.module_id); setEditLesson(l); }}><Pencil className="h-3 w-3" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(l.category_id); setSelectedMod(l.module_id); setEditCat(null); setEditMod(null); setEditLesson(l); }}><Pencil className="h-3 w-3" /></Button>
                       <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteLesson(l.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                     </div>
                   ))}
