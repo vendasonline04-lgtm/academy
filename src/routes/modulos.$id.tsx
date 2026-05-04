@@ -215,6 +215,13 @@ function ModuloPage() {
                   style={{ position: "relative", paddingBottom: "56.25%", height: 0, width: "100%" }}
                 >
                   {active && !activeLocked ? (
+                    active.panda_embed_url.trim().startsWith("<") ? (
+                    <div
+                      key={active.id}
+                      style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
+                      dangerouslySetInnerHTML={{ __html: active.panda_embed_url }}
+                    />
+                    ) : (
                     <iframe
                       key={active.id}
                       src={active.panda_embed_url}
@@ -226,6 +233,7 @@ function ModuloPage() {
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
                       allowFullScreen
                     />
+                    )
                   ) : active && activeLocked ? (
                     <div
                       style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}

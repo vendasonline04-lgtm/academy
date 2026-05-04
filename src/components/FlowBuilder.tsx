@@ -139,12 +139,10 @@ function NodeForm({ form, onSave, onClose, onDelete, saving, currentUserId, isAd
       )}
 
       {form.kind === "lesson" && (
-        <div style={{ marginBottom: 10 }}>
-          <Label style={{ fontSize: 12, color: "#6b7280" }}>URL Pandavideo</Label>
-          <Input value={local.panda_embed_url ?? ""}
-            onChange={(e) => setLocal({ ...local, panda_embed_url: e.target.value })}
-            style={{ marginTop: 4, fontSize: 12 }} placeholder="https://player-vz-..." />
-        </div>
+        <LessonVideoField
+          value={local.panda_embed_url ?? ""}
+          onChange={(v) => setLocal({ ...local, panda_embed_url: v })}
+        />
       )}
 
       <div style={{ marginBottom: 10 }}>
@@ -153,6 +151,12 @@ function NodeForm({ form, onSave, onClose, onDelete, saving, currentUserId, isAd
           onChange={(e) => setLocal({ ...local, sort_order: Number(e.target.value) })}
           style={{ marginTop: 4, fontSize: 12 }} />
       </div>
+
+      {isEdit && form.kind === "lesson" && form.recordId && (
+        <div style={{ marginBottom: 14, paddingTop: 6, borderTop: "1px solid #e5e7eb", paddingBottom: 6 }}>
+          <LessonExtras lessonId={form.recordId} userId={currentUserId} isAdmin={isAdmin} showQA={false} layout="stacked" />
+        </div>
+      )}
 
       <div style={{ marginBottom: 14 }}>
         <Label style={{ fontSize: 12, color: "#6b7280" }}>Acesso</Label>
@@ -185,10 +189,34 @@ function NodeForm({ form, onSave, onClose, onDelete, saving, currentUserId, isAd
         )}
       </div>
 
-      {isEdit && form.kind === "lesson" && form.recordId && (
-        <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #e5e7eb" }}>
-          <LessonExtras lessonId={form.recordId} userId={currentUserId} isAdmin={isAdmin} />
-        </div>
+    </div>
+  );
+}
+
+function LessonVideoField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const detected: "url" | "embed" = value.trim().startsWith("<") ? "embed" : "url";
+  const [mode, setMode] = useState<"url" | "embed">(detected);
+  return (
+    <div style={{ marginBottom: 10 }}>
+      <Label style={{ fontSize: 12, color: "#6b7280" }}>Vídeo da aula</Label>
+      <div style={{ display: "flex", gap: 6, marginTop: 6, marginBottom: 6 }}>
+        {(["url", "embed"] as const).map((m) => (
+          <button key={m} type="button" onClick={() => setMode(m)} style={{
+            flex: 1, padding: "5px 0", borderRadius: 6,
+            border: `1.5px solid ${mode === m ? "#16a34a" : "#e5e7eb"}`,
+            background: mode === m ? "#16a34a18" : "#f9fafb",
+            color: mode === m ? "#16a34a" : "#9ca3af",
+            fontSize: 11, fontWeight: 600, cursor: "pointer",
+          }}>{m === "url" ? "URL" : "Incorporar (Embed)"}</button>
+        ))}
+      </div>
+      {mode === "url" ? (
+        <Input value={value} onChange={(e) => onChange(e.target.value)}
+          style={{ fontSize: 12 }} placeholder="https://player-vz-... ou https://youtube.com/..." />
+      ) : (
+        <Textarea rows={4} value={value} onChange={(e) => onChange(e.target.value)}
+          style={{ fontSize: 11, fontFamily: "monospace" }}
+          placeholder='<iframe src="..." allowfullscreen></iframe>' />
       )}
     </div>
   );
