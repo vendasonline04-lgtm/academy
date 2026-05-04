@@ -351,7 +351,7 @@ function AdminPage() {
                         <div className="font-semibold text-sm">{l.title}</div>
                         <div className="text-xs text-muted-foreground">{l.access_tier !== "free" && `[${l.access_tier}] `}{!l.published && "Rascunho"}</div>
                       </div>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setEditLesson(l); }}><Pencil className="h-3 w-3" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(l.category_id); setSelectedMod(l.module_id); setEditLesson(l); }}><Pencil className="h-3 w-3" /></Button>
                       <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteLesson(l.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                     </div>
                   ))}
