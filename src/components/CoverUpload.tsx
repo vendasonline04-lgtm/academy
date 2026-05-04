@@ -71,7 +71,7 @@ export function CoverUpload({ value, onChange, folder = "covers" }: CoverUploadP
           ) : (
             <Upload className="mr-1 h-4 w-4" />
           )}
-          {uploading ? "Enviando..." : value ? "Trocar imagem" : "Enviar JPEG/PNG"}
+          {uploading ? "Enviando..." : value ? "Trocar imagem" : "Enviar JPEG/PNG(1080x1920)"}
         </Button>
       </div>
       <input
