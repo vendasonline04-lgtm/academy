@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tier } from "@/lib/tier";
 
@@ -21,10 +21,13 @@ export function useUserTier() {
   const [tier, setTier] = useState<Tier>("free");
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const lastLoadedUserId = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
     let mounted = true;
     const load = async (uid: string | null) => {
+      if (lastLoadedUserId.current === uid) return;
+      lastLoadedUserId.current = uid;
       if (!uid) { if (mounted) { setTier("free"); setUserId(null); setLoading(false); } return; }
       const result = await withTimeout(
         supabase.from("user_subscriptions").select("tier,status,expires_at").eq("user_id", uid).maybeSingle(),
