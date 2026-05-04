@@ -122,20 +122,20 @@ function NodeForm({ form, onSave, onClose, onDelete, saving, currentUserId, isAd
       )}
 
       {(form.kind === "category" || form.kind === "module") && (
-        <>
-          <div style={{ marginBottom: 10 }}>
-            <Label style={{ fontSize: 12, color: "#6b7280" }}>Descrição</Label>
-            <Textarea rows={2} value={local.description ?? ""} onChange={(e) => setLocal({ ...local, description: e.target.value })}
-              style={{ marginTop: 4, fontSize: 12 }} />
+        <div style={{ marginBottom: 10 }}>
+          <Label style={{ fontSize: 12, color: "#6b7280" }}>Descrição</Label>
+          <Textarea rows={2} value={local.description ?? ""} onChange={(e) => setLocal({ ...local, description: e.target.value })}
+            style={{ marginTop: 4, fontSize: 12 }} />
+        </div>
+      )}
+      {form.kind === "category" && (
+        <div style={{ marginBottom: 10 }}>
+          <Label style={{ fontSize: 12, color: "#6b7280" }}>Capa</Label>
+          <div style={{ marginTop: 4 }}>
+            <CoverUpload value={local.cover_url ?? null} onChange={(url) => setLocal({ ...local, cover_url: url })}
+              folder="categories" />
           </div>
-          <div style={{ marginBottom: 10 }}>
-            <Label style={{ fontSize: 12, color: "#6b7280" }}>Capa</Label>
-            <div style={{ marginTop: 4 }}>
-              <CoverUpload value={local.cover_url ?? null} onChange={(url) => setLocal({ ...local, cover_url: url })}
-                folder={form.kind === "category" ? "categories" : "modules"} />
-            </div>
-          </div>
-        </>
+        </div>
       )}
 
       {form.kind === "lesson" && (

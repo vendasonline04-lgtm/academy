@@ -272,8 +272,8 @@ function AdminPage() {
                         <div className="font-semibold text-sm">{c.title}</div>
                         <div className="text-xs text-muted-foreground">{c.access_tier !== "free" && `[${c.access_tier}] `}{modules.filter(m => m.category_id === c.id).length} mód.</div>
                       </button>
-                      <Button size="icon" variant="ghost" onClick={() => setEditCat(c)}><Pencil className="h-3 w-3" /></Button>
-                      <Button size="icon" variant="ghost" onClick={() => deleteCategory(c.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(c.id); setSelectedMod(null); setEditCat(c); }}><Pencil className="h-3 w-3" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteCategory(c.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                     </div>
                   ))}
                   {categories.length === 0 && <p className="text-sm text-muted-foreground">Nenhum tema.</p>}
@@ -307,8 +307,8 @@ function AdminPage() {
                         <div className="font-semibold text-sm">{m.title}</div>
                         <div className="text-xs text-muted-foreground">{m.access_tier !== "free" && `[${m.access_tier}] `}{lessons.filter(l => l.module_id === m.id).length} aulas</div>
                       </button>
-                      <Button size="icon" variant="ghost" onClick={() => setEditMod(m)}><Pencil className="h-3 w-3" /></Button>
-                      <Button size="icon" variant="ghost" onClick={() => deleteModule(m.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(m.category_id); setSelectedMod(m.id); setEditMod(m); }}><Pencil className="h-3 w-3" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteModule(m.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                     </div>
                   ))}
                   {selectedCat && modulesForSelected.length === 0 && <p className="text-sm text-muted-foreground">Nenhum módulo.</p>}
@@ -350,8 +350,8 @@ function AdminPage() {
                         <div className="font-semibold text-sm">{l.title}</div>
                         <div className="text-xs text-muted-foreground">{l.access_tier !== "free" && `[${l.access_tier}] `}{!l.published && "Rascunho"}</div>
                       </div>
-                      <Button size="icon" variant="ghost" onClick={() => setEditLesson(l)}><Pencil className="h-3 w-3" /></Button>
-                      <Button size="icon" variant="ghost" onClick={() => deleteLesson(l.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setEditLesson(l); }}><Pencil className="h-3 w-3" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteLesson(l.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                     </div>
                   ))}
                   {selectedMod && lessonsForSelected.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma aula.</p>}
