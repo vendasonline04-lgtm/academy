@@ -22,6 +22,27 @@ type ModuleRow = {
   access_tier: Tier; category: { title: string; slug: string } | null;
 };
 
+function withTimeout<T>(promise: PromiseLike<T>, ms = 4000): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(null), ms);
+    Promise.resolve(promise)
+      .then((value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      })
+      .catch(() => {
+        window.clearTimeout(timer);
+        resolve(null);
+      });
+  });
+}
+
+function getSafeVideo(value: string | null | undefined) {
+  const raw = (value ?? "").trim();
+  if (!raw) return null;
+  return { raw, isEmbed: raw.startsWith("<") };
+}
+
 export const Route = createFileRoute("/modulos/$id")({
   head: () => ({ meta: [{ title: "Módulo — Área de Membros" }] }),
   component: ModuloPage,
@@ -47,42 +68,64 @@ function ModuloPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const reload = useCallback(async (uid: string) => {
-    const { data: m } = await supabase
-      .from("modules")
-      .select("id, title, description, access_tier, category:categories(title, slug)")
-      .eq("id", id)
-      .maybeSingle();
-    if (!m) { setLoading(false); return; }
-    setMod(m as ModuleRow);
-
-    const { data: ls } = await supabase
-      .from("lessons")
-      .select("id, title, description, panda_embed_url, duration_seconds, sort_order, access_tier")
-      .eq("module_id", id)
-      .eq("published", true)
-      .order("sort_order");
-    setLessons((ls ?? []) as Lesson[]);
-    setActive((ls ?? [])[0] as Lesson | null ?? null);
-
-    const [{ data: progress }, { data: favs }] = await Promise.all([
-      supabase.from("lesson_progress").select("lesson_id").eq("user_id", uid),
-      supabase.from("lesson_favorites").select("lesson_id").eq("user_id", uid),
+    setLoading(true);
+    const [moduleResult, lessonsResult] = await Promise.all([
+      withTimeout(
+        supabase
+          .from("modules")
+          .select("id, title, description, access_tier, category:categories(title, slug)")
+          .eq("id", id)
+          .maybeSingle(),
+      ),
+      withTimeout(
+        supabase
+          .from("lessons")
+          .select("id, title, description, panda_embed_url, duration_seconds, sort_order, access_tier")
+          .eq("module_id", id)
+          .eq("published", true)
+          .order("sort_order"),
+      ),
     ]);
-    setCompleted(new Set((progress ?? []).map((p) => p.lesson_id)));
-    setFavorites(new Set((favs ?? []).map((f) => f.lesson_id)));
+
+    const m = moduleResult?.data;
+    if (!m) { setLoading(false); return; }
+
+    const nextLessons = ((lessonsResult?.data ?? []) as Lesson[]).filter((lesson) => lesson.id);
+    setMod(m as ModuleRow);
+    setLessons(nextLessons);
+    setActive((current) => nextLessons.find((lesson) => lesson.id === current?.id) ?? nextLessons[0] ?? null);
     setLoading(false);
+
+    const lessonIds = nextLessons.map((lesson) => lesson.id);
+    if (!lessonIds.length) {
+      setCompleted(new Set());
+      setFavorites(new Set());
+      return;
+    }
+
+    const [progressResult, favsResult] = await Promise.all([
+      withTimeout(supabase.from("lesson_progress").select("lesson_id").eq("user_id", uid).in("lesson_id", lessonIds), 2500),
+      withTimeout(supabase.from("lesson_favorites").select("lesson_id").eq("user_id", uid).in("lesson_id", lessonIds), 2500),
+    ]);
+    setCompleted(new Set((progressResult?.data ?? []).map((p) => p.lesson_id)));
+    setFavorites(new Set((favsResult?.data ?? []).map((f) => f.lesson_id)));
   }, [id]);
 
   useEffect(() => {
     const init = async () => {
-      const { data } = await supabase.auth.getSession();
+      const sessionResult = await withTimeout(supabase.auth.getSession(), 2500);
+      const data = sessionResult?.data;
       if (!data.session) { navigate({ to: "/auth", search: { mode: "login" } as never }); return; }
-      const { data: r } = await supabase.from("user_roles").select("role")
-        .eq("user_id", data.session.user.id).eq("role", "admin").maybeSingle();
+      const roleResult = await withTimeout(
+        supabase.from("user_roles").select("role")
+          .eq("user_id", data.session.user.id).eq("role", "admin").maybeSingle(),
+        1800,
+      );
+      const r = roleResult?.data;
       setIsAdmin(!!r);
-      reload(data.session.user.id);
+      await reload(data.session.user.id);
     };
-    init();
+    init().catch(() => setLoading(false));
   }, [navigate, reload]);
 
   const toggleComplete = async () => {
@@ -141,6 +184,7 @@ function ModuloPage() {
   const progressPct = lessons.length
     ? (lessons.filter((l) => completed.has(l.id)).length / lessons.length) * 100
     : 0;
+  const activeVideo = getSafeVideo(active?.panda_embed_url);
 
   if (moduleLocked) return (
     <div className="min-h-screen"><SiteHeader />
