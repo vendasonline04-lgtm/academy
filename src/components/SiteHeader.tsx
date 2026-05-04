@@ -5,6 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 
+type HeaderState = { isAdmin: boolean; tier: "free" | "basic" | "premium" };
+const headerCache = new Map<string, HeaderState>();
+const headerPending = new Map<string, Promise<HeaderState>>();
+
 export function SiteHeader() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -18,14 +22,27 @@ export function SiteHeader() {
       if (lastCheckedUserId.current === uid) return;
       lastCheckedUserId.current = uid;
       if (!uid) { setIsAdmin(false); setTier("free"); return; }
-      const [{ data: r }, { data: sub }] = await Promise.all([
-        supabase.from("user_roles").select("role").eq("user_id", uid).eq("role", "admin").maybeSingle(),
-        supabase.from("user_subscriptions").select("tier,status,expires_at").eq("user_id", uid).maybeSingle(),
-      ]);
-      setIsAdmin(!!r);
-      if (sub && sub.status === "active" && (!sub.expires_at || new Date(sub.expires_at) > new Date())) {
-        setTier(sub.tier as "basic" | "premium");
-      } else setTier("free");
+      let cached = headerCache.get(uid);
+      if (!cached) {
+        const pending = headerPending.get(uid) ?? Promise.all([
+          supabase.from("user_roles").select("role").eq("user_id", uid).eq("role", "admin").maybeSingle(),
+          supabase.from("user_subscriptions").select("tier,status,expires_at").eq("user_id", uid).maybeSingle(),
+        ]).then(([{ data: r }, { data: sub }]) => {
+          const state: HeaderState = {
+            isAdmin: !!r,
+            tier: sub && sub.status === "active" && (!sub.expires_at || new Date(sub.expires_at) > new Date())
+              ? sub.tier as "basic" | "premium"
+              : "free",
+          };
+          headerCache.set(uid, state);
+          headerPending.delete(uid);
+          return state;
+        });
+        headerPending.set(uid, pending);
+        cached = await pending;
+      }
+      setIsAdmin(cached.isAdmin);
+      setTier(cached.tier);
     };
     supabase.auth.getSession().then(({ data }) => {
       setIsAuthed(!!data.session);
