@@ -33,6 +33,27 @@ function slugify(s: string) {
 
 const TIER_OPTIONS: Tier[] = ["free", "basic", "premium"];
 
+function LessonVideoFieldAdmin({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const detected: "url" | "embed" = value.trim().startsWith("<") ? "embed" : "url";
+  const [mode, setMode] = useState<"url" | "embed">(detected);
+  return (
+    <div>
+      <Label>Vídeo da aula</Label>
+      <div className="mt-2 mb-2 flex gap-2">
+        {(["url", "embed"] as const).map((m) => (
+          <button key={m} type="button" onClick={() => setMode(m)}
+            className={`flex-1 rounded-md border px-2 py-1 text-xs font-semibold ${mode === m ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
+            {m === "url" ? "URL" : "Incorporar (Embed)"}
+          </button>
+        ))}
+      </div>
+      {mode === "url"
+        ? <Input placeholder="https://player-vz-... ou https://youtube.com/..." value={value} onChange={(e) => onChange(e.target.value)} />
+        : <Textarea rows={4} placeholder='<iframe src="..." allowfullscreen></iframe>' value={value} onChange={(e) => onChange(e.target.value)} className="font-mono text-xs" />}
+    </div>
+  );
+}
+
 function TierSelect({ value, onChange }: { value: Tier; onChange: (v: Tier) => void }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as Tier)}>
