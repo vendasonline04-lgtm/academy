@@ -116,13 +116,11 @@ function ModuloPage() {
       const sessionResult = await withTimeout(supabase.auth.getSession(), 2500);
       const session = sessionResult?.data.session;
       if (!session) { navigate({ to: "/auth", search: { mode: "login" } as never }); return; }
-      const roleResult = await withTimeout(
+      void withTimeout(
         supabase.from("user_roles").select("role")
           .eq("user_id", session.user.id).eq("role", "admin").maybeSingle(),
         1800,
-      );
-      const r = roleResult?.data;
-      setIsAdmin(!!r);
+      ).then((roleResult) => setIsAdmin(!!roleResult?.data));
       await reload(session.user.id);
     };
     init().catch(() => setLoading(false));
