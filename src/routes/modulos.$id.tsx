@@ -57,7 +57,7 @@ function fmt(s: number | null) {
 function ModuloPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
-  const { tier, userId } = useUserTier();
+  const { tier, userId, loading: tierLoading } = useUserTier();
   const [mod, setMod] = useState<ModuleRow | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [active, setActive] = useState<Lesson | null>(null);
@@ -67,7 +67,7 @@ function ModuloPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const reload = useCallback(async (uid: string) => {
+  const reload = useCallback(async () => {
     setLoading(true);
     const [moduleResult, lessonsResult] = await Promise.all([
       withTimeout(
@@ -95,36 +95,41 @@ function ModuloPage() {
     setLessons(nextLessons);
     setActive((current) => nextLessons.find((lesson) => lesson.id === current?.id) ?? nextLessons[0] ?? null);
     setLoading(false);
+  }, [id]);
 
-    const lessonIds = nextLessons.map((lesson) => lesson.id);
-    if (!lessonIds.length) {
+  useEffect(() => {
+    reload().catch(() => setLoading(false));
+  }, [reload]);
+
+  useEffect(() => {
+    if (!tierLoading && !userId) navigate({ to: "/auth", search: { mode: "login" } as never });
+  }, [navigate, tierLoading, userId]);
+
+  useEffect(() => {
+    if (!userId) { setIsAdmin(false); return; }
+    void withTimeout(
+      supabase.from("user_roles").select("role")
+        .eq("user_id", userId).eq("role", "admin").maybeSingle(),
+      1800,
+    ).then((roleResult) => setIsAdmin(!!roleResult?.data));
+  }, [userId]);
+
+  useEffect(() => {
+    const lessonIds = lessons.map((lesson) => lesson.id);
+    if (!userId || !lessonIds.length) {
       setCompleted(new Set());
       setFavorites(new Set());
       return;
     }
 
-    const [progressResult, favsResult] = await Promise.all([
-      withTimeout(supabase.from("lesson_progress").select("lesson_id").eq("user_id", uid).in("lesson_id", lessonIds), 2500),
-      withTimeout(supabase.from("lesson_favorites").select("lesson_id").eq("user_id", uid).in("lesson_id", lessonIds), 2500),
-    ]);
-    setCompleted(new Set((progressResult?.data ?? []).map((p) => p.lesson_id)));
-    setFavorites(new Set((favsResult?.data ?? []).map((f) => f.lesson_id)));
-  }, [id]);
-
-  useEffect(() => {
-    const init = async () => {
-      const sessionResult = await withTimeout(supabase.auth.getSession(), 2500);
-      const session = sessionResult?.data.session;
-      if (!session) { navigate({ to: "/auth", search: { mode: "login" } as never }); return; }
-      void withTimeout(
-        supabase.from("user_roles").select("role")
-          .eq("user_id", session.user.id).eq("role", "admin").maybeSingle(),
-        1800,
-      ).then((roleResult) => setIsAdmin(!!roleResult?.data));
-      await reload(session.user.id);
-    };
-    init().catch(() => setLoading(false));
-  }, [navigate, reload]);
+    void Promise.all([
+      withTimeout(supabase.from("lesson_progress").select("lesson_id").eq("user_id", userId).in("lesson_id", lessonIds), 2500),
+      withTimeout(supabase.from("lesson_favorites").select("lesson_id").eq("user_id", userId).in("lesson_id", lessonIds), 2500),
+    ]).then(([progressResult, favsResult]) => {
+      setCompleted(new Set((progressResult?.data ?? []).map((p) => p.lesson_id)));
+      setFavorites(new Set((favsResult?.data ?? []).map((f) => f.lesson_id)));
+    });
+  }, [lessons, userId]);
 
   const toggleComplete = async () => {
     if (!active || !userId) return;
