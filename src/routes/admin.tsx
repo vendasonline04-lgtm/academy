@@ -13,6 +13,7 @@ import { Plus, Trash2, Pencil, X, Save, Users, GitBranch } from "lucide-react";
 import { toast } from "sonner";
 import type { Tier } from "@/lib/tier";
 import { CoverUpload } from "@/components/CoverUpload";
+import { LessonExtras } from "@/components/LessonExtras";
 const FlowBuilder = lazy(() => import("@/components/FlowBuilder").then((m) => ({ default: m.FlowBuilder })));
 
 type Category = { id: string; title: string; slug: string; description: string | null; cover_url: string | null; sort_order: number; access_tier: Tier };
@@ -46,6 +47,7 @@ function TierSelect({ value, onChange }: { value: Tier; onChange: (v: Tier) => v
 function AdminPage() {
   const navigate = useNavigate();
   const [authorized, setAuthorized] = useState<boolean | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string>("");
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [modules, setModules] = useState<ModuleRow[]>([]);
@@ -65,6 +67,7 @@ function AdminPage() {
     const check = async () => {
       const { data: s } = await supabase.auth.getSession();
       if (!s.session) { navigate({ to: "/auth", search: { mode: "login" } as never }); return; }
+      setCurrentUserId(s.session.user.id);
       const { data: r } = await supabase.from("user_roles").select("role").eq("user_id", s.session.user.id).eq("role", "admin").maybeSingle();
       if (!r) { setAuthorized(false); return; }
       setAuthorized(true);
@@ -268,13 +271,6 @@ function AdminPage() {
                     <div className="space-y-3">
                       <div><Label>Título</Label><Input value={editMod.title ?? ""} onChange={(e) => setEditMod({ ...editMod, title: e.target.value })} /></div>
                       <div><Label>Descrição</Label><Textarea rows={2} value={editMod.description ?? ""} onChange={(e) => setEditMod({ ...editMod, description: e.target.value })} /></div>
-                      <div><Label>Capa</Label><CoverUpload value={editMod.cover_url} onChange={async (url) => {
-                        setEditMod({ ...editMod, cover_url: url });
-                        if (editMod.id) {
-                          const { error } = await supabase.from("modules").update({ cover_url: url }).eq("id", editMod.id);
-                          if (error) toast.error(error.message); else { toast.success("Capa salva"); reload(); }
-                        }
-                      }} folder="modules" /></div>
                       <div className="grid grid-cols-2 gap-2">
                         <div><Label>Ordem</Label><Input type="number" value={editMod.sort_order ?? 0} onChange={(e) => setEditMod({ ...editMod, sort_order: Number(e.target.value) })} /></div>
                         <div><Label>Acesso</Label><TierSelect value={editMod.access_tier ?? "free"} onChange={(v) => setEditMod({ ...editMod, access_tier: v })} /></div>
@@ -309,12 +305,17 @@ function AdminPage() {
                   <Card className="mb-4 border-primary/40 p-4">
                     <div className="space-y-3">
                       <div><Label>Título</Label><Input value={editLesson.title ?? ""} onChange={(e) => setEditLesson({ ...editLesson, title: e.target.value })} /></div>
-                      <div><Label>URL Pandavideo</Label><Input placeholder="https://player-vz-..." value={editLesson.panda_embed_url ?? ""} onChange={(e) => setEditLesson({ ...editLesson, panda_embed_url: e.target.value })} /></div>
+                      <LessonVideoFieldAdmin value={editLesson.panda_embed_url ?? ""} onChange={(v) => setEditLesson({ ...editLesson, panda_embed_url: v })} />
                       <div><Label>Descrição</Label><Textarea rows={2} value={editLesson.description ?? ""} onChange={(e) => setEditLesson({ ...editLesson, description: e.target.value })} /></div>
                       <div className="grid grid-cols-2 gap-2">
                         <div><Label>Duração (s)</Label><Input type="number" value={editLesson.duration_seconds ?? ""} onChange={(e) => setEditLesson({ ...editLesson, duration_seconds: e.target.value ? Number(e.target.value) : null })} /></div>
                         <div><Label>Ordem</Label><Input type="number" value={editLesson.sort_order ?? 0} onChange={(e) => setEditLesson({ ...editLesson, sort_order: Number(e.target.value) })} /></div>
                       </div>
+                      {editLesson.id && currentUserId && (
+                        <div className="rounded-lg border border-border/60 bg-card/40 p-3">
+                          <LessonExtras lessonId={editLesson.id} userId={currentUserId} isAdmin={true} showQA={false} layout="stacked" />
+                        </div>
+                      )}
                       <div><Label>Acesso</Label><TierSelect value={editLesson.access_tier ?? "free"} onChange={(v) => setEditLesson({ ...editLesson, access_tier: v })} /></div>
                       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editLesson.published ?? true} onChange={(e) => setEditLesson({ ...editLesson, published: e.target.checked })} />Publicada</label>
                       <div className="flex gap-2"><Button onClick={saveLesson} className="bg-gradient-primary text-primary-foreground"><Save className="mr-1 h-4 w-4" />Salvar</Button><Button variant="ghost" onClick={() => setEditLesson(null)}><X className="h-4 w-4" /></Button></div>
