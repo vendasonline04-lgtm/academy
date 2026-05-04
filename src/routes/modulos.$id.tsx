@@ -114,16 +114,16 @@ function ModuloPage() {
   useEffect(() => {
     const init = async () => {
       const sessionResult = await withTimeout(supabase.auth.getSession(), 2500);
-      const data = sessionResult?.data;
-      if (!data.session) { navigate({ to: "/auth", search: { mode: "login" } as never }); return; }
+      const session = sessionResult?.data.session;
+      if (!session) { navigate({ to: "/auth", search: { mode: "login" } as never }); return; }
       const roleResult = await withTimeout(
         supabase.from("user_roles").select("role")
-          .eq("user_id", data.session.user.id).eq("role", "admin").maybeSingle(),
+          .eq("user_id", session.user.id).eq("role", "admin").maybeSingle(),
         1800,
       );
       const r = roleResult?.data;
       setIsAdmin(!!r);
-      await reload(data.session.user.id);
+      await reload(session.user.id);
     };
     init().catch(() => setLoading(false));
   }, [navigate, reload]);
@@ -258,17 +258,17 @@ function ModuloPage() {
                 <div
                   style={{ position: "relative", paddingBottom: "39%", height: 0, width: "100%" }}
                 >
-                  {active && !activeLocked ? (
-                    active.panda_embed_url.trim().startsWith("<") ? (
+                  {active && !activeLocked && activeVideo ? (
+                    activeVideo.isEmbed ? (
                     <div
                       key={active.id}
                       style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
-                      dangerouslySetInnerHTML={{ __html: active.panda_embed_url }}
+                      dangerouslySetInnerHTML={{ __html: activeVideo.raw }}
                     />
                     ) : (
                     <iframe
                       key={active.id}
-                      src={active.panda_embed_url}
+                      src={activeVideo.raw}
                       title={active.title}
                       style={{
                         position: "absolute", top: 0, left: 0,
@@ -278,6 +278,13 @@ function ModuloPage() {
                       allowFullScreen
                     />
                     )
+                  ) : active && !activeLocked ? (
+                    <div
+                      style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
+                      className="flex items-center justify-center bg-muted text-sm text-muted-foreground"
+                    >
+                      Vídeo não configurado.
+                    </div>
                   ) : active && activeLocked ? (
                     <div
                       style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
