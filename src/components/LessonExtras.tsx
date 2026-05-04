@@ -13,7 +13,7 @@ type Note = { id: string; lesson_id: string; body: string; created_at: string };
 type Comment = { id: string; lesson_id: string; user_id: string; parent_id: string | null; body: string; created_at: string };
 type ProfileMap = Record<string, { full_name: string | null }>;
 
-export function LessonExtras({ lessonId, userId, isAdmin }: { lessonId: string; userId: string; isAdmin: boolean }) {
+export function LessonExtras({ lessonId, userId, isAdmin, showQA = true, layout = "tabs" }: { lessonId: string; userId: string; isAdmin: boolean; showQA?: boolean; layout?: "tabs" | "stacked" }) {
   const [resources, setResources] = useState<Resource[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -120,17 +120,8 @@ export function LessonExtras({ lessonId, userId, isAdmin }: { lessonId: string; 
   const repliesOf = (id: string) => comments.filter((c) => c.parent_id === id);
   const nameOf = (uid: string) => profiles[uid]?.full_name || "Aluno";
 
-  return (
-    <Card className="mt-6 border-border/60 bg-gradient-card p-4 md:p-6">
-      <Tabs defaultValue="resources">
-        <TabsList>
-          <TabsTrigger value="resources"><Paperclip className="mr-2 h-4 w-4" />Materiais</TabsTrigger>
-          <TabsTrigger value="notes"><Megaphone className="mr-2 h-4 w-4" />Comentários</TabsTrigger>
-          <TabsTrigger value="qa"><MessageSquare className="mr-2 h-4 w-4" />Dúvidas</TabsTrigger>
-        </TabsList>
-
-        {/* Materials / Links */}
-        <TabsContent value="resources" className="mt-4 space-y-3">
+  const resourcesBlock = (
+    <div className="space-y-3">
           {resources.length === 0 && !isAdmin && <p className="text-sm text-muted-foreground">Nenhum material disponível.</p>}
           {resources.map((r) => (
             <div key={r.id} className="flex items-center gap-3 rounded-lg border border-border/60 bg-card p-3">
@@ -155,10 +146,11 @@ export function LessonExtras({ lessonId, userId, isAdmin }: { lessonId: string; 
               </div>
             </div>
           )}
-        </TabsContent>
+    </div>
+  );
 
-        {/* Admin notes */}
-        <TabsContent value="notes" className="mt-4 space-y-3">
+  const notesBlock = (
+    <div className="space-y-3">
           {isAdmin && (
             <div className="rounded-lg border border-primary/30 bg-card/50 p-3 space-y-2">
               <Textarea rows={2} placeholder="Escreva um comentário/aviso para os alunos..." value={noteBody} onChange={(e) => setNoteBody(e.target.value)} />
@@ -176,10 +168,11 @@ export function LessonExtras({ lessonId, userId, isAdmin }: { lessonId: string; 
               <p className="mt-2 text-xs text-muted-foreground">{new Date(n.created_at).toLocaleString("pt-BR")}</p>
             </div>
           ))}
-        </TabsContent>
+    </div>
+  );
 
-        {/* Q&A */}
-        <TabsContent value="qa" className="mt-4 space-y-4">
+  const qaBlock = (
+    <div className="space-y-4">
           <div className="rounded-lg border border-border/60 bg-card p-3 space-y-2">
             <Textarea rows={2} placeholder="Tire sua dúvida sobre esta aula..." value={newComment} onChange={(e) => setNewComment(e.target.value)} />
             <Button size="sm" onClick={() => submitComment(null, newComment, () => setNewComment(""))} className="bg-gradient-primary text-primary-foreground"><Send className="mr-1 h-4 w-4" />Enviar dúvida</Button>
@@ -231,7 +224,41 @@ export function LessonExtras({ lessonId, userId, isAdmin }: { lessonId: string; 
               </div>
             </div>
           ))}
-        </TabsContent>
+    </div>
+  );
+
+  if (layout === "stacked") {
+    return (
+      <div className="space-y-4">
+        <div>
+          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center"><Paperclip className="mr-2 h-4 w-4" />Materiais</p>
+          {resourcesBlock}
+        </div>
+        <div>
+          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center"><Megaphone className="mr-2 h-4 w-4" />Comentário da Aula</p>
+          {notesBlock}
+        </div>
+        {showQA && (
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center"><MessageSquare className="mr-2 h-4 w-4" />Dúvidas</p>
+            {qaBlock}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <Card className="mt-6 border-border/60 bg-gradient-card p-4 md:p-6">
+      <Tabs defaultValue="resources">
+        <TabsList>
+          <TabsTrigger value="resources"><Paperclip className="mr-2 h-4 w-4" />Materiais</TabsTrigger>
+          <TabsTrigger value="notes"><Megaphone className="mr-2 h-4 w-4" />Comentários</TabsTrigger>
+          {showQA && <TabsTrigger value="qa"><MessageSquare className="mr-2 h-4 w-4" />Dúvidas</TabsTrigger>}
+        </TabsList>
+        <TabsContent value="resources" className="mt-4">{resourcesBlock}</TabsContent>
+        <TabsContent value="notes" className="mt-4">{notesBlock}</TabsContent>
+        {showQA && <TabsContent value="qa" className="mt-4">{qaBlock}</TabsContent>}
       </Tabs>
     </Card>
   );
