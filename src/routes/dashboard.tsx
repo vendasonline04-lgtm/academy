@@ -112,13 +112,6 @@ function Dashboard() {
     return () => { mounted = false; sub.subscription.unsubscribe(); };
   }, []);
 
-  if (loading)
-    return (
-      <div className="flex min-h-screen items-center justify-center text-muted-foreground">
-        Carregando...
-      </div>
-    );
-
   const name =
     (user?.user_metadata?.full_name as string | undefined) || user?.email?.split("@")[0] || "aluno";
   const visibleCategories = categories.filter(
