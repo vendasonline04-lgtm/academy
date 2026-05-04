@@ -98,7 +98,9 @@ function ModuloPage() {
   }, [id]);
 
   useEffect(() => {
-    reload().catch(() => setLoading(false));
+    const fallback = window.setTimeout(() => setLoading(false), 5000);
+    reload().finally(() => window.clearTimeout(fallback));
+    return () => window.clearTimeout(fallback);
   }, [reload]);
 
   useEffect(() => {
