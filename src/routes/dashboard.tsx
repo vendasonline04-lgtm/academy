@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { User } from "@supabase/supabase-js";
@@ -46,17 +46,13 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function Dashboard() {
-  const navigate = useNavigate();
   const { tier } = useUserTier();
   const [user, setUser] = useState<User | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     const init = async () => {
-      window.setTimeout(() => mounted && setLoading(false), 1800);
-
       const [sessionResult, catsResult, modulesResult, lessonsResult] = await Promise.all([
         withTimeout(supabase.auth.getSession(), 1200),
         withTimeout(
@@ -103,9 +99,8 @@ function Dashboard() {
         modules: modulesByCategory.get(c.id) ?? [],
       }));
       setCategories(formatted);
-      setLoading(false);
     };
-    init().catch(() => mounted && setLoading(false));
+    init().catch(() => undefined);
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
       setUser(s?.user ?? null);
     });
