@@ -1,41 +1,59 @@
-## Objetivo
+# Publicar no subdomínio curso.simplifica-ai.com via GitHub → Hostinger
 
-Garantir que Temas, Módulos e Aulas criados no fluxograma (aba Visualização) apareçam imediatamente visíveis na aba Conteúdo.
+O projeto **já tem o workflow pronto** em `.github/workflows/deploy.yml`. Ele faz build do TanStack Start e envia via FTP para `/public_html/curso/` na Hostinger (pasta padrão de subdomínio). Não preciso editar código — só conectar GitHub, criar o subdomínio e cadastrar 3 secrets.
 
-## Diagnóstico
+---
 
-`onRefresh={reload}` já recarrega as 3 tabelas após cada save no FlowBuilder, então os dados chegam ao state. O problema é que a coluna "Módulos" só aparece quando há `selectedCat`, e "Aulas" só com `selectedMod`. Se o tema/módulo pai nunca foi clicado, o item recém-criado parece sumir.
+## Passo 1 — Conectar o projeto ao GitHub (no Lovable)
 
-## Mudanças
+1. Lovable → **Connectors → GitHub → Connect project**.
+2. Autorize o app do Lovable na sua conta/organização.
+3. Clique **Create Repository**. O Lovable empurra todo o código (incluindo o workflow) para a branch `main`.
 
-### 1. `src/components/FlowBuilder.tsx`
-- Ampliar a assinatura de `onRefresh`:
-  ```ts
-  onRefresh?: (created?: {
-    kind: "category" | "module" | "lesson";
-    id: string;
-    categoryId?: string;
-    moduleId?: string;
-  }) => void | Promise<void>
-  ```
-- Em `handleSave`, trocar cada `insert(...)` por `insert(...).select("id").single()` para capturar o id criado, e chamar `onRefresh({ kind, id, categoryId, moduleId })` com a hierarquia correta.
-- Em edits e em `handleDelete`, chamar `onRefresh()` sem payload (comportamento atual).
+A partir daqui, todo push em `main` dispara deploy automático.
 
-### 2. `src/routes/admin.tsx`
-- Criar wrapper `reloadAndFocus`:
-  ```ts
-  const reloadAndFocus = async (created?: {...}) => {
-    await reload();
-    if (created?.kind === "category") { setSelectedCat(created.id); setSelectedMod(null); }
-    if (created?.kind === "module")   { setSelectedCat(created.categoryId!); setSelectedMod(created.id); }
-    if (created?.kind === "lesson")   { setSelectedCat(created.categoryId!); setSelectedMod(created.moduleId!); }
-  };
-  ```
-- Passar para `<FlowBuilder onRefresh={reloadAndFocus} />`.
+---
 
-## Resultado
+## Passo 2 — Criar o subdomínio na Hostinger
 
-- Criar tema no fluxograma → aba Conteúdo já mostra o tema selecionado.
-- Criar módulo → tema pai pré-selecionado, módulo visível e destacado.
-- Criar aula → tema + módulo pré-selecionados, aula visível na coluna direita.
-- Nenhuma mudança de banco, RLS ou nova tabela.
+No hPanel da Hostinger:
+
+1. **Domains → Subdomains**.
+2. Subdomínio: `curso` (sob `simplifica-ai.com`).
+3. **Document Root**: `public_html/curso` (mesmo caminho que o workflow já usa).
+4. Salvar. DNS é criado automático; aguardar alguns minutos.
+
+---
+
+## Passo 3 — Pegar credenciais FTP da Hostinger
+
+No hPanel → **Files → FTP Accounts**:
+
+- Use a conta principal ou crie uma restrita à pasta `/public_html/curso`.
+- Anote: **FTP Hostname**, **Username**, **Password**.
+
+---
+
+## Passo 4 — Cadastrar secrets no GitHub
+
+No repositório criado → **Settings → Secrets and variables → Actions → New repository secret**. Crie exatamente estes 3 nomes (já referenciados no workflow):
+
+- `FTP_HOST`
+- `FTP_USER`
+- `FTP_PASS`
+
+---
+
+## Passo 5 — Disparar o primeiro deploy
+
+Faça qualquer pequena edição no Lovable (push automático) **ou** no GitHub vá em **Actions → "Deploy Lovable via FTP na Hostinger" → Run workflow**.
+
+Acompanhe o log em **Actions**. Ao final, abra `https://curso.simplifica-ai.com`. Ative **Force HTTPS** no hPanel para SSL grátis (Let's Encrypt).
+
+---
+
+## Detalhes técnicos (referência)
+
+- Workflow já configurado: Node 22, `npm ci --legacy-peer-deps`, `npm run build`, gera `.htaccess` SPA, faz upload de `dist/client/` para `/public_html/curso/`.
+- Se a Hostinger exigir FTP sobre TLS, troco `protocol: ftp` por `ftps` no workflow.
+- Não preciso alterar nenhum arquivo do código para isso funcionar — só preciso da sua aprovação para confirmar o caminho.
