@@ -1,33 +1,27 @@
-Vou resolver isso alinhando as duas abas para usarem exatamente a mesma base de dados e, principalmente, deixar claro e funcional o fluxo de seleção Tema → Módulo → Aula dentro de Conteúdo.
+## Objetivo
 
-Plano de correção:
+Na aba **Visualização** (fluxograma), persistir as posições das caixas (Tema/Módulo/Aula) que você arrastar, com um botão **Salvar** fixo no canto superior direito do canvas.
 
-1. Desbloquear o acesso a Módulos e Aulas na aba Conteúdo
-- Transformar os cards de Tema, Módulo e Aula para que o clique no item inteiro selecione corretamente o próximo nível.
-- Manter o botão de editar separado, abrindo o formulário de edição sem atrapalhar a seleção.
-- Ao editar um Tema, também selecionar automaticamente esse Tema para carregar seus Módulos.
-- Ao editar um Módulo, também selecionar automaticamente o Tema e o Módulo para carregar suas Aulas.
+## Como vai funcionar
 
-2. Sincronizar Conteúdo com Visualização
-- Garantir que a aba Conteúdo carregue os mesmos registros que a aba Visualização usa: categorias, módulos e aulas.
-- Depois de salvar, criar ou excluir qualquer item em Conteúdo, atualizar a lista e manter a seleção quando possível.
-- Depois de editar na Visualização, a informação continuará vindo da mesma base, então Conteúdo e Visualização ficarão conectados.
+1. **Botão "Salvar layout"** posicionado em `position: absolute; top: 12px; right: 12px` dentro do canvas do `FlowBuilder`.
+  - Fica **desabilitado** quando não há alterações pendentes.
+  - Quando você arrasta uma caixa, o botão fica **ativo e destacado** (cor primária) com um ponto indicando "alterações não salvas".
+  - Ao clicar, salva as posições e mostra toast "Layout salvo!".
+2. **Persistência**: as posições `{nodeId: {x, y}}` são salvas em `localStorage` sob a chave `flow-layout-v1` (escopo por navegador/usuário). Sem mudança de schema no banco, sem latência de rede — instantâneo.
+  - Ao recarregar a página, o `buildLayout` aplica as posições salvas por cima do layout calculado, mantendo cada caixa onde você deixou.
+  - Caixas novas (criadas depois) usam o layout automático até serem arrastadas.
+3. **Botão "Reorganizar"** (já existente) passa a também limpar o layout salvo do `localStorage`, voltando ao layout automático original.
 
-3. Corrigir o problema indicado no print
-- Hoje parece que os módulos e aulas ficam “bloqueados” porque só aparecem após selecionar o Tema/Módulo, mas o clique/estado atual não está claro o suficiente.
-- Vou melhorar a interação para o admin perceber que pode abrir os dados: item selecionado destacado, botões sempre acessíveis quando houver seleção e mensagens mais diretas.
+## Arquivos alterados
 
-4. Ajustar os campos para ficarem iguais entre as abas
-- Em Módulos dentro de Conteúdo: manter Título, Descrição, Ordem, Acesso e Salvar, sem Capa.
-- Em Aulas dentro de Conteúdo: manter Título, vídeo por URL ou Embed, Descrição, Duração, Ordem, Materiais, Comentário da Aula, Acesso, Publicada e Salvar.
-- Em Visualização: remover também Capa de Módulo, para ficar igual ao Conteúdo.
+- `src/components/FlowBuilder.tsx`:
+  - Novo state `dirty: boolean` que vira `true` no `onMouseUp` quando uma caixa foi arrastada.
+  - Novas funções `loadSavedPositions()` e `savePositions()` usando `localStorage`.
+  - `load()` e `buildLayout` aplicam overrides salvos.
+  - Botão **Salvar** flutuante no canto superior direito do canvas (acima do indicador de zoom).
+  - `resetLayout` também remove o item do `localStorage`.
 
-5. Pequeno reforço técnico
-- Revisar os handlers de clique para evitar que clicar no lápis ou na lixeira também dispare seleção indevida.
-- Corrigir o formulário da Visualização para salvar também os campos de Aula que hoje podem estar incompletos, como descrição/duração/publicada, se estiverem disponíveis no banco.
+## Observação
 
-Resultado esperado:
-- Clicou em um Tema na aba Conteúdo → os Módulos aparecem imediatamente.
-- Clicou em um Módulo → as Aulas aparecem imediatamente.
-- Editou em Conteúdo ou Visualização → a outra aba mostra a mesma informação atualizada.
-- Módulos não terão mais campo Capa em nenhuma das duas abas.
+Se mais tarde você quiser que o layout seja compartilhado entre dispositivos/usuários, eu adiciono colunas `pos_x`/`pos_y` em `categories`/`modules`/`lessons` (ou uma tabela `flow_layouts`) e troco o storage. Por ora, `localStorage` resolve o pedido de forma rápida e sem risco. Acrescente: salve todas as caixas criadas na aba visualização, tb para aba conteúdo

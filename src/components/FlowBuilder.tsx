@@ -18,6 +18,22 @@ const NODE_W = 210;
 const NODE_H = 76;
 const COL_X = [60, 340, 620];
 const ROW_GAP = 114;
+const LAYOUT_KEY = "flow-layout-v1";
+
+type SavedPositions = Record<string, { x: number; y: number }>;
+function loadSavedPositions(): SavedPositions {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    return raw ? (JSON.parse(raw) as SavedPositions) : {};
+  } catch { return {}; }
+}
+function persistPositions(p: SavedPositions) {
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(p)); } catch {}
+}
+function clearSavedPositions() {
+  try { localStorage.removeItem(LAYOUT_KEY); } catch {}
+}
 
 type FlowNode = { id: string; kind: "category" | "module" | "lesson"; label: string; tier: Tier; published?: boolean; childCount: number; x: number; y: number };
 type FlowEdge = { fromId: string; toId: string };
@@ -49,22 +65,28 @@ function slugify(s: string) {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
-function buildLayout(cats: Category[], mods: ModuleRow[], lsns: Lesson[]) {
+function buildLayout(cats: Category[], mods: ModuleRow[], lsns: Lesson[], saved: SavedPositions = {}) {
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
   let catY = 40;
   cats.forEach((cat) => {
     const catMods = mods.filter((m) => m.category_id === cat.id);
     const totalRows = catMods.length === 0 ? 1 : catMods.reduce((acc, mod) => acc + Math.max(lsns.filter((l) => l.module_id === mod.id).length, 1), 0);
-    nodes.push({ id: `cat-${cat.id}`, kind: "category", label: cat.title, tier: cat.access_tier, childCount: catMods.length, x: COL_X[0], y: catY });
+    const catId = `cat-${cat.id}`;
+    const catPos = saved[catId];
+    nodes.push({ id: catId, kind: "category", label: cat.title, tier: cat.access_tier, childCount: catMods.length, x: catPos?.x ?? COL_X[0], y: catPos?.y ?? catY });
     let modY = catY;
     catMods.forEach((mod) => {
       const ml = lsns.filter((l) => l.module_id === mod.id);
-      nodes.push({ id: `mod-${mod.id}`, kind: "module", label: mod.title, tier: mod.access_tier, childCount: ml.length, x: COL_X[1], y: modY });
+      const modId = `mod-${mod.id}`;
+      const modPos = saved[modId];
+      nodes.push({ id: modId, kind: "module", label: mod.title, tier: mod.access_tier, childCount: ml.length, x: modPos?.x ?? COL_X[1], y: modPos?.y ?? modY });
       edges.push({ fromId: `cat-${cat.id}`, toId: `mod-${mod.id}` });
       let lsnY = modY;
       ml.forEach((lsn) => {
-        nodes.push({ id: `lsn-${lsn.id}`, kind: "lesson", label: lsn.title, tier: lsn.access_tier, published: lsn.published, childCount: 0, x: COL_X[2], y: lsnY });
+        const lsnId = `lsn-${lsn.id}`;
+        const lsnPos = saved[lsnId];
+        nodes.push({ id: lsnId, kind: "lesson", label: lsn.title, tier: lsn.access_tier, published: lsn.published, childCount: 0, x: lsnPos?.x ?? COL_X[2], y: lsnPos?.y ?? lsnY });
         edges.push({ fromId: `mod-${mod.id}`, toId: `lsn-${lsn.id}` });
         lsnY += ROW_GAP;
       });
@@ -235,6 +257,7 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
   const [zoom, setZoom] = useState(1);
   const [form, setForm] = useState<FormState | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
 
   const dragging = useRef<{ id: string; ox: number; oy: number; mx: number; my: number } | null>(null);
   const panning = useRef<{ sx: number; sy: number; px: number; py: number } | null>(null);
@@ -249,8 +272,9 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
     ]);
     const C = (c ?? []) as Category[]; const M = (m ?? []) as ModuleRow[]; const L = (l ?? []) as Lesson[];
     setCats(C); setMods(M); setLsns(L);
-    const { nodes: n, edges: e } = buildLayout(C, M, L);
-    setNodes(n); setEdges(e); setLoading(false);
+    const saved = loadSavedPositions();
+    const { nodes: n, edges: e } = buildLayout(C, M, L, saved);
+    setNodes(n); setEdges(e); setDirty(false); setLoading(false);
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -260,9 +284,19 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
   }, []);
 
   const resetLayout = useCallback(() => {
+    clearSavedPositions();
     const { nodes: n, edges: e } = buildLayout(cats, mods, lsns);
-    setNodes(n); setEdges(e); setPan({ x: 40, y: 20 }); setZoom(1);
+    setNodes(n); setEdges(e); setPan({ x: 40, y: 20 }); setZoom(1); setDirty(false);
+    toast.success("Layout reorganizado");
   }, [cats, mods, lsns]);
+
+  const saveLayout = useCallback(() => {
+    const positions: SavedPositions = {};
+    nodes.forEach((n) => { positions[n.id] = { x: n.x, y: n.y }; });
+    persistPositions(positions);
+    setDirty(false);
+    toast.success("Layout salvo!");
+  }, [nodes]);
 
   const fitView = useCallback(() => {
     if (!nodes.length || !svgRef.current) return;
@@ -405,7 +439,10 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
     }
   }, [zoom]);
 
-  const onMouseUp = useCallback(() => { dragging.current = null; panning.current = null; }, []);
+  const onMouseUp = useCallback(() => {
+    if (dragging.current) setDirty(true);
+    dragging.current = null; panning.current = null;
+  }, []);
   const onWheel = useCallback((e: React.WheelEvent) => { e.preventDefault(); setZoom((z) => Math.min(2, Math.max(0.3, z - e.deltaY * 0.001))); }, []);
 
   const nodeMap = Object.fromEntries(nodes.map((n) => [n.id, n]));
@@ -553,6 +590,24 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
         {/* Zoom */}
         <div style={{ position: "absolute", bottom: 12, right: 12, background: "rgba(255,255,255,0.92)", border: "1px solid #e2e8f0", borderRadius: 6, padding: "3px 9px", fontSize: 11, color: "#64748b", fontFamily: "monospace" }}>
           {Math.round(zoom * 100)}%
+        </div>
+
+        {/* Save layout button */}
+        <div style={{ position: "absolute", top: 12, right: 12, zIndex: 50 }}>
+          <Button
+            size="sm"
+            onClick={saveLayout}
+            disabled={!dirty}
+            style={{
+              background: dirty ? "#7c3aed" : "#e5e7eb",
+              color: dirty ? "#fff" : "#9ca3af",
+              boxShadow: dirty ? "0 4px 14px rgba(124,58,237,0.35)" : "none",
+              fontWeight: 600,
+            }}
+          >
+            <Save size={14} className="mr-1" />
+            {dirty ? "Salvar layout •" : "Layout salvo"}
+          </Button>
         </div>
 
         {/* Hints */}
