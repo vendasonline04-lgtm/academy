@@ -592,6 +592,24 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
           {Math.round(zoom * 100)}%
         </div>
 
+        {/* Save layout button */}
+        <div style={{ position: "absolute", top: 12, right: 12, zIndex: 50 }}>
+          <Button
+            size="sm"
+            onClick={saveLayout}
+            disabled={!dirty}
+            style={{
+              background: dirty ? "#7c3aed" : "#e5e7eb",
+              color: dirty ? "#fff" : "#9ca3af",
+              boxShadow: dirty ? "0 4px 14px rgba(124,58,237,0.35)" : "none",
+              fontWeight: 600,
+            }}
+          >
+            <Save size={14} className="mr-1" />
+            {dirty ? "Salvar layout •" : "Layout salvo"}
+          </Button>
+        </div>
+
         {/* Hints */}
         <div style={{ position: "absolute", bottom: 12, left: 12, background: "rgba(255,255,255,0.92)", border: "1px solid #e2e8f0", borderRadius: 6, padding: "4px 10px", fontSize: 10, color: "#94a3b8", display: "flex", gap: 10 }}>
           <span>✏️ hover = editar</span>
