@@ -20,7 +20,7 @@ jobs:
         run: npm run build
       - name: Create SPA .htaccess
         run: |
-          cat > dist/client/.htaccess << 'EOF'
+          cat > dist/.htaccess << 'EOF'
           <IfModule mod_rewrite.c>
             RewriteEngine On
             RewriteBase /
@@ -38,7 +38,7 @@ jobs:
           password: ${{ secrets.FTP_PASS }}
           protocol: ftp
           port: 21
-          local-dir: dist/client/
+          local-dir: dist/
           server-dir: /public_html/curso/
           timeout: 120000
           dangerous-clean-slate: false
