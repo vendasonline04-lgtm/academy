@@ -257,6 +257,7 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
   const [zoom, setZoom] = useState(1);
   const [form, setForm] = useState<FormState | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
 
   const dragging = useRef<{ id: string; ox: number; oy: number; mx: number; my: number } | null>(null);
   const panning = useRef<{ sx: number; sy: number; px: number; py: number } | null>(null);
@@ -271,8 +272,9 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
     ]);
     const C = (c ?? []) as Category[]; const M = (m ?? []) as ModuleRow[]; const L = (l ?? []) as Lesson[];
     setCats(C); setMods(M); setLsns(L);
-    const { nodes: n, edges: e } = buildLayout(C, M, L);
-    setNodes(n); setEdges(e); setLoading(false);
+    const saved = loadSavedPositions();
+    const { nodes: n, edges: e } = buildLayout(C, M, L, saved);
+    setNodes(n); setEdges(e); setDirty(false); setLoading(false);
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -282,9 +284,19 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
   }, []);
 
   const resetLayout = useCallback(() => {
+    clearSavedPositions();
     const { nodes: n, edges: e } = buildLayout(cats, mods, lsns);
-    setNodes(n); setEdges(e); setPan({ x: 40, y: 20 }); setZoom(1);
+    setNodes(n); setEdges(e); setPan({ x: 40, y: 20 }); setZoom(1); setDirty(false);
+    toast.success("Layout reorganizado");
   }, [cats, mods, lsns]);
+
+  const saveLayout = useCallback(() => {
+    const positions: SavedPositions = {};
+    nodes.forEach((n) => { positions[n.id] = { x: n.x, y: n.y }; });
+    persistPositions(positions);
+    setDirty(false);
+    toast.success("Layout salvo!");
+  }, [nodes]);
 
   const fitView = useCallback(() => {
     if (!nodes.length || !svgRef.current) return;
@@ -427,7 +439,10 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
     }
   }, [zoom]);
 
-  const onMouseUp = useCallback(() => { dragging.current = null; panning.current = null; }, []);
+  const onMouseUp = useCallback(() => {
+    if (dragging.current) setDirty(true);
+    dragging.current = null; panning.current = null;
+  }, []);
   const onWheel = useCallback((e: React.WheelEvent) => { e.preventDefault(); setZoom((z) => Math.min(2, Math.max(0.3, z - e.deltaY * 0.001))); }, []);
 
   const nodeMap = Object.fromEntries(nodes.map((n) => [n.id, n]));
