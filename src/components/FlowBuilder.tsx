@@ -18,6 +18,22 @@ const NODE_W = 210;
 const NODE_H = 76;
 const COL_X = [60, 340, 620];
 const ROW_GAP = 114;
+const LAYOUT_KEY = "flow-layout-v1";
+
+type SavedPositions = Record<string, { x: number; y: number }>;
+function loadSavedPositions(): SavedPositions {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    return raw ? (JSON.parse(raw) as SavedPositions) : {};
+  } catch { return {}; }
+}
+function persistPositions(p: SavedPositions) {
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(p)); } catch {}
+}
+function clearSavedPositions() {
+  try { localStorage.removeItem(LAYOUT_KEY); } catch {}
+}
 
 type FlowNode = { id: string; kind: "category" | "module" | "lesson"; label: string; tier: Tier; published?: boolean; childCount: number; x: number; y: number };
 type FlowEdge = { fromId: string; toId: string };
@@ -49,22 +65,28 @@ function slugify(s: string) {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
-function buildLayout(cats: Category[], mods: ModuleRow[], lsns: Lesson[]) {
+function buildLayout(cats: Category[], mods: ModuleRow[], lsns: Lesson[], saved: SavedPositions = {}) {
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
   let catY = 40;
   cats.forEach((cat) => {
     const catMods = mods.filter((m) => m.category_id === cat.id);
     const totalRows = catMods.length === 0 ? 1 : catMods.reduce((acc, mod) => acc + Math.max(lsns.filter((l) => l.module_id === mod.id).length, 1), 0);
-    nodes.push({ id: `cat-${cat.id}`, kind: "category", label: cat.title, tier: cat.access_tier, childCount: catMods.length, x: COL_X[0], y: catY });
+    const catId = `cat-${cat.id}`;
+    const catPos = saved[catId];
+    nodes.push({ id: catId, kind: "category", label: cat.title, tier: cat.access_tier, childCount: catMods.length, x: catPos?.x ?? COL_X[0], y: catPos?.y ?? catY });
     let modY = catY;
     catMods.forEach((mod) => {
       const ml = lsns.filter((l) => l.module_id === mod.id);
-      nodes.push({ id: `mod-${mod.id}`, kind: "module", label: mod.title, tier: mod.access_tier, childCount: ml.length, x: COL_X[1], y: modY });
+      const modId = `mod-${mod.id}`;
+      const modPos = saved[modId];
+      nodes.push({ id: modId, kind: "module", label: mod.title, tier: mod.access_tier, childCount: ml.length, x: modPos?.x ?? COL_X[1], y: modPos?.y ?? modY });
       edges.push({ fromId: `cat-${cat.id}`, toId: `mod-${mod.id}` });
       let lsnY = modY;
       ml.forEach((lsn) => {
-        nodes.push({ id: `lsn-${lsn.id}`, kind: "lesson", label: lsn.title, tier: lsn.access_tier, published: lsn.published, childCount: 0, x: COL_X[2], y: lsnY });
+        const lsnId = `lsn-${lsn.id}`;
+        const lsnPos = saved[lsnId];
+        nodes.push({ id: lsnId, kind: "lesson", label: lsn.title, tier: lsn.access_tier, published: lsn.published, childCount: 0, x: lsnPos?.x ?? COL_X[2], y: lsnPos?.y ?? lsnY });
         edges.push({ fromId: `mod-${mod.id}`, toId: `lsn-${lsn.id}` });
         lsnY += ROW_GAP;
       });
