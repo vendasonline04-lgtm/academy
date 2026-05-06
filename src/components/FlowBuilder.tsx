@@ -244,7 +244,14 @@ function LessonVideoField({ value, onChange }: { value: string; onChange: (v: st
   );
 }
 
-export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<void> } = {}) {
+type CreatedPayload = {
+  kind: "category" | "module" | "lesson";
+  id: string;
+  categoryId?: string;
+  moduleId?: string;
+};
+
+export function FlowBuilder({ onRefresh }: { onRefresh?: (created?: CreatedPayload) => void | Promise<void> } = {}) {
   const [cats, setCats] = useState<Category[]>([]);
   const [mods, setMods] = useState<ModuleRow[]>([]);
   const [lsns, setLsns] = useState<Lesson[]>([]);
@@ -347,30 +354,37 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
     if (!f.title.trim()) return;
     setSaving(true);
     try {
+      let created: CreatedPayload | undefined;
       if (f.mode === "create") {
         if (f.kind === "category") {
-          const { error } = await supabase.from("categories").insert({
+          const { data, error } = await supabase.from("categories").insert({
             title: f.title, slug: f.slug || slugify(f.title),
             description: f.description || null, cover_url: f.cover_url ?? null,
             sort_order: f.sort_order ?? cats.length, access_tier: f.tier,
-          });
-          if (error) throw error; toast.success("Tema criado!");
+          }).select("id").single();
+          if (error) throw error;
+          if (data) created = { kind: "category", id: data.id };
+          toast.success("Tema criado!");
         } else if (f.kind === "module") {
-          const { error } = await supabase.from("modules").insert({
+          const { data, error } = await supabase.from("modules").insert({
             title: f.title, category_id: f.parentId!,
             description: f.description || null, cover_url: f.cover_url ?? null,
             sort_order: f.sort_order ?? mods.filter((m) => m.category_id === f.parentId).length,
             access_tier: f.tier,
-          });
-          if (error) throw error; toast.success("Módulo criado!");
+          }).select("id").single();
+          if (error) throw error;
+          if (data) created = { kind: "module", id: data.id, categoryId: f.parentId };
+          toast.success("Módulo criado!");
         } else {
-          const { error } = await supabase.from("lessons").insert({
+          const { data, error } = await supabase.from("lessons").insert({
             title: f.title, module_id: f.parentId!, category_id: f.categoryId!,
             panda_embed_url: f.panda_embed_url ?? "",
             sort_order: f.sort_order ?? lsns.filter((l) => l.module_id === f.parentId).length,
             published: true, access_tier: f.tier,
-          });
-          if (error) throw error; toast.success("Aula criada!");
+          }).select("id").single();
+          if (error) throw error;
+          if (data) created = { kind: "lesson", id: data.id, categoryId: f.categoryId, moduleId: f.parentId };
+          toast.success("Aula criada!");
         }
       } else {
         if (f.kind === "category") {
@@ -397,7 +411,7 @@ export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<vo
           if (error) throw error; toast.success("Aula atualizada!");
         }
       }
-      setForm(null); await load(); await onRefresh?.();
+      setForm(null); await load(); await onRefresh?.(created);
     } catch (e: any) { toast.error(e.message ?? "Erro ao salvar"); }
     finally { setSaving(false); }
   }, [cats, mods, lsns, load]);
