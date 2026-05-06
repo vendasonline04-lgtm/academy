@@ -408,7 +408,13 @@ function AdminPage() {
 
           <TabsContent value="flow" className="mt-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Carregando...</div>}>
-              <FlowBuilder onRefresh={reload} />
+              <FlowBuilder onRefresh={async (created) => {
+                await reload();
+                if (!created) return;
+                if (created.kind === "category") { setSelectedCat(created.id); setSelectedMod(null); }
+                else if (created.kind === "module") { setSelectedCat(created.categoryId ?? null); setSelectedMod(created.id); }
+                else if (created.kind === "lesson") { setSelectedCat(created.categoryId ?? null); setSelectedMod(created.moduleId ?? null); }
+              }} />
             </Suspense>
           </TabsContent>
 
