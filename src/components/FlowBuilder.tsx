@@ -244,7 +244,14 @@ function LessonVideoField({ value, onChange }: { value: string; onChange: (v: st
   );
 }
 
-export function FlowBuilder({ onRefresh }: { onRefresh?: () => void | Promise<void> } = {}) {
+type CreatedPayload = {
+  kind: "category" | "module" | "lesson";
+  id: string;
+  categoryId?: string;
+  moduleId?: string;
+};
+
+export function FlowBuilder({ onRefresh }: { onRefresh?: (created?: CreatedPayload) => void | Promise<void> } = {}) {
   const [cats, setCats] = useState<Category[]>([]);
   const [mods, setMods] = useState<ModuleRow[]>([]);
   const [lsns, setLsns] = useState<Lesson[]>([]);

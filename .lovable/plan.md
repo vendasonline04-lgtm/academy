@@ -1,27 +1,41 @@
 ## Objetivo
 
-Na aba **Visualização** (fluxograma), persistir as posições das caixas (Tema/Módulo/Aula) que você arrastar, com um botão **Salvar** fixo no canto superior direito do canvas.
+Garantir que Temas, Módulos e Aulas criados no fluxograma (aba Visualização) apareçam imediatamente visíveis na aba Conteúdo.
 
-## Como vai funcionar
+## Diagnóstico
 
-1. **Botão "Salvar layout"** posicionado em `position: absolute; top: 12px; right: 12px` dentro do canvas do `FlowBuilder`.
-  - Fica **desabilitado** quando não há alterações pendentes.
-  - Quando você arrasta uma caixa, o botão fica **ativo e destacado** (cor primária) com um ponto indicando "alterações não salvas".
-  - Ao clicar, salva as posições e mostra toast "Layout salvo!".
-2. **Persistência**: as posições `{nodeId: {x, y}}` são salvas em `localStorage` sob a chave `flow-layout-v1` (escopo por navegador/usuário). Sem mudança de schema no banco, sem latência de rede — instantâneo.
-  - Ao recarregar a página, o `buildLayout` aplica as posições salvas por cima do layout calculado, mantendo cada caixa onde você deixou.
-  - Caixas novas (criadas depois) usam o layout automático até serem arrastadas.
-3. **Botão "Reorganizar"** (já existente) passa a também limpar o layout salvo do `localStorage`, voltando ao layout automático original.
+`onRefresh={reload}` já recarrega as 3 tabelas após cada save no FlowBuilder, então os dados chegam ao state. O problema é que a coluna "Módulos" só aparece quando há `selectedCat`, e "Aulas" só com `selectedMod`. Se o tema/módulo pai nunca foi clicado, o item recém-criado parece sumir.
 
-## Arquivos alterados
+## Mudanças
 
-- `src/components/FlowBuilder.tsx`:
-  - Novo state `dirty: boolean` que vira `true` no `onMouseUp` quando uma caixa foi arrastada.
-  - Novas funções `loadSavedPositions()` e `savePositions()` usando `localStorage`.
-  - `load()` e `buildLayout` aplicam overrides salvos.
-  - Botão **Salvar** flutuante no canto superior direito do canvas (acima do indicador de zoom).
-  - `resetLayout` também remove o item do `localStorage`.
+### 1. `src/components/FlowBuilder.tsx`
+- Ampliar a assinatura de `onRefresh`:
+  ```ts
+  onRefresh?: (created?: {
+    kind: "category" | "module" | "lesson";
+    id: string;
+    categoryId?: string;
+    moduleId?: string;
+  }) => void | Promise<void>
+  ```
+- Em `handleSave`, trocar cada `insert(...)` por `insert(...).select("id").single()` para capturar o id criado, e chamar `onRefresh({ kind, id, categoryId, moduleId })` com a hierarquia correta.
+- Em edits e em `handleDelete`, chamar `onRefresh()` sem payload (comportamento atual).
 
-## Observação
+### 2. `src/routes/admin.tsx`
+- Criar wrapper `reloadAndFocus`:
+  ```ts
+  const reloadAndFocus = async (created?: {...}) => {
+    await reload();
+    if (created?.kind === "category") { setSelectedCat(created.id); setSelectedMod(null); }
+    if (created?.kind === "module")   { setSelectedCat(created.categoryId!); setSelectedMod(created.id); }
+    if (created?.kind === "lesson")   { setSelectedCat(created.categoryId!); setSelectedMod(created.moduleId!); }
+  };
+  ```
+- Passar para `<FlowBuilder onRefresh={reloadAndFocus} />`.
 
-Se mais tarde você quiser que o layout seja compartilhado entre dispositivos/usuários, eu adiciono colunas `pos_x`/`pos_y` em `categories`/`modules`/`lessons` (ou uma tabela `flow_layouts`) e troco o storage. Por ora, `localStorage` resolve o pedido de forma rápida e sem risco. Acrescente: salve todas as caixas criadas na aba visualização, tb para aba conteúdo
+## Resultado
+
+- Criar tema no fluxograma → aba Conteúdo já mostra o tema selecionado.
+- Criar módulo → tema pai pré-selecionado, módulo visível e destacado.
+- Criar aula → tema + módulo pré-selecionados, aula visível na coluna direita.
+- Nenhuma mudança de banco, RLS ou nova tabela.
