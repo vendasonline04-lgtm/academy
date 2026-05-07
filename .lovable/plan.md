@@ -1,59 +1,41 @@
-# Publicar no subdomínio curso.simplifica-ai.com via GitHub → Hostinger
+Eu recarreguei a prévia do projeto agora e ela abriu corretamente. A rota `/admin` redirecionou para a tela de login `ÁreaMembros`, o que é esperado quando a sessão não está autenticada.
 
-O projeto **já tem o workflow pronto** em `.github/workflows/deploy.yml`. Ele faz build do TanStack Start e envia via FTP para `/public_html/curso/` na Hostinger (pasta padrão de subdomínio). Não preciso editar código — só conectar GitHub, criar o subdomínio e cadastrar 3 secrets.
+O que está acontecendo: quando seu computador fica offline, o iframe da prévia do Lovable pode manter uma tela antiga/cacheada, inclusive a mensagem de “Publish or update...”. O servidor da prévia está rodando sem erros; então o problema mais provável é cache/estado do navegador após reconexão, não uma quebra da aplicação em si.
 
----
+Plano para resolver de forma mais definitiva:
 
-## Passo 1 — Conectar o projeto ao GitHub (no Lovable)
+1. Adicionar uma recuperação automática no app quando a internet voltar
+   - Detectar o evento `online` do navegador.
+   - Se o projeto estiver rodando dentro da prévia do Lovable e a página tiver ficado offline, forçar uma única recarga controlada quando a conexão voltar.
+   - Evitar loop infinito de reload usando `sessionStorage` com marcador temporário.
 
-1. Lovable → **Connectors → GitHub → Connect project**.
-2. Autorize o app do Lovable na sua conta/organização.
-3. Clique **Create Repository**. O Lovable empurra todo o código (incluindo o workflow) para a branch `main`.
+2. Limpar caches problemáticos do navegador na inicialização da prévia
+   - No boot do app, remover caches da `CacheStorage` quando estiver no ambiente de prévia.
+   - Tentar cancelar service workers antigos do mesmo domínio, caso algum tenha ficado registrado por versões anteriores ou por cache do navegador.
+   - Fazer isso de forma segura: se o navegador não suportar a API, o app continua carregando normalmente.
 
-A partir daqui, todo push em `main` dispara deploy automático.
+3. Adicionar metatags anti-cache no `index.html`
+   - Incluir `Cache-Control`, `Pragma` e `Expires` para reduzir a chance do navegador reaproveitar uma tela antiga depois de ficar offline.
+   - Isso ajuda principalmente no ambiente de preview/editor.
 
----
+4. Melhorar a tela de carregamento/erro de autenticação
+   - Garantir que, ao acessar `/admin` sem sessão ativa, o usuário seja redirecionado para `/auth` sem ficar preso em “Carregando...”.
+   - Manter o comportamento atual de segurança: área admin continua protegida.
 
-## Passo 2 — Criar o subdomínio na Hostinger
+5. Validar após a alteração
+   - Abrir `/admin` na prévia.
+   - Confirmar que redireciona para login quando deslogado.
+   - Confirmar que não há erros no console.
+   - Simular reconexão/reload e garantir que a tela antiga não fique presa.
 
-No hPanel da Hostinger:
+Arquivos que pretendo alterar:
 
-1. **Domains → Subdomains**.
-2. Subdomínio: `curso` (sob `simplifica-ai.com`).
-3. **Document Root**: `public_html/curso` (mesmo caminho que o workflow já usa).
-4. Salvar. DNS é criado automático; aguardar alguns minutos.
+- `index.html`
+- `src/main.tsx`
+- possivelmente `src/routes/__root.tsx` ou a rota/admin, somente se a proteção de rota estiver contribuindo para a tela presa.
 
----
+Não vou mexer no deploy da Hostinger, no banco de dados, nem nas configurações de domínio para essa correção.
 
-## Passo 3 — Pegar credenciais FTP da Hostinger
-
-No hPanel → **Files → FTP Accounts**:
-
-- Use a conta principal ou crie uma restrita à pasta `/public_html/curso`.
-- Anote: **FTP Hostname**, **Username**, **Password**.
-
----
-
-## Passo 4 — Cadastrar secrets no GitHub
-
-No repositório criado → **Settings → Secrets and variables → Actions → New repository secret**. Crie exatamente estes 3 nomes (já referenciados no workflow):
-
-- `FTP_HOST`
-- `FTP_USER`
-- `FTP_PASS`
-
----
-
-## Passo 5 — Disparar o primeiro deploy
-
-Faça qualquer pequena edição no Lovable (push automático) **ou** no GitHub vá em **Actions → "Deploy Lovable via FTP na Hostinger" → Run workflow**.
-
-Acompanhe o log em **Actions**. Ao final, abra `https://curso.simplifica-ai.com`. Ative **Force HTTPS** no hPanel para SSL grátis (Let's Encrypt).
-
----
-
-## Detalhes técnicos (referência)
-
-- Workflow já configurado: Node 22, `npm ci --legacy-peer-deps`, `npm run build`, gera `.htaccess` SPA, faz upload de `dist/client/` para `/public_html/curso/`.
-- Se a Hostinger exigir FTP sobre TLS, troco `protocol: ftp` por `ftps` no workflow.
-- Não preciso alterar nenhum arquivo do código para isso funcionar — só preciso da sua aprovação para confirmar o caminho.
+<lov-actions>
+<lov-link url="https://docs.lovable.dev/tips-tricks/troubleshooting">Troubleshooting docs</lov-link>
+</lov-actions>
