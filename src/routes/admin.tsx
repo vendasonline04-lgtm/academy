@@ -1,24 +1,20 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, lazy, Suspense } from "react";
+import { useCallback, useEffect, useState, lazy, Suspense } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Plus, Trash2, Pencil, X, Save, Users, GitBranch } from "lucide-react";
 import { toast } from "sonner";
-import type { Tier } from "@/lib/tier";
-import { CoverUpload } from "@/components/CoverUpload";
-import { LessonExtras } from "@/components/LessonExtras";
+import type { Tier, Category, ModuleRow, Lesson, FormState, CreatedPayload } from "@/components/flow/types";
+import { slugify } from "@/components/flow/helpers";
+import { NodeForm } from "@/components/flow/NodeForm";
 const FlowBuilder = lazy(() => import("@/components/FlowBuilder").then((m) => ({ default: m.FlowBuilder })));
 
-type Category = { id: string; title: string; slug: string; description: string | null; cover_url: string | null; sort_order: number; access_tier: Tier };
-type ModuleRow = { id: string; category_id: string; title: string; description: string | null; cover_url: string | null; sort_order: number; access_tier: Tier };
-type Lesson = { id: string; module_id: string | null; category_id: string; title: string; description: string | null; panda_embed_url: string; duration_seconds: number | null; sort_order: number; published: boolean; access_tier: Tier };
 type Subscription = { id: string; user_id: string; tier: Tier; status: string; expires_at: string | null };
 type Profile = { user_id: string; full_name: string | null };
 
@@ -27,32 +23,7 @@ export const Route = createFileRoute("/admin")({
   component: AdminPage,
 });
 
-function slugify(s: string) {
-  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-}
-
 const TIER_OPTIONS: Tier[] = ["free", "basic", "premium"];
-
-function LessonVideoFieldAdmin({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const detected: "url" | "embed" = value.trim().startsWith("<") ? "embed" : "url";
-  const [mode, setMode] = useState<"url" | "embed">(detected);
-  return (
-    <div>
-      <Label>Vídeo da aula</Label>
-      <div className="mt-2 mb-2 flex gap-2">
-        {(["url", "embed"] as const).map((m) => (
-          <button key={m} type="button" onClick={() => setMode(m)}
-            className={`flex-1 rounded-md border px-2 py-1 text-xs font-semibold ${mode === m ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
-            {m === "url" ? "URL" : "Incorporar (Embed)"}
-          </button>
-        ))}
-      </div>
-      {mode === "url"
-        ? <Input placeholder="https://player-vz-... ou https://youtube.com/..." value={value} onChange={(e) => onChange(e.target.value)} />
-        : <Textarea rows={4} placeholder='<iframe src="..." allowfullscreen></iframe>' value={value} onChange={(e) => onChange(e.target.value)} className="font-mono text-xs" />}
-    </div>
-  );
-}
 
 function TierSelect({ value, onChange }: { value: Tier; onChange: (v: Tier) => void }) {
   return (
@@ -80,25 +51,12 @@ function AdminPage() {
   const [selectedMod, setSelectedMod] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>("content");
 
-  const [editCat, setEditCat] = useState<Partial<Category> | null>(null);
-  const [editMod, setEditMod] = useState<Partial<ModuleRow> | null>(null);
-  const [editLesson, setEditLesson] = useState<Partial<Lesson> | null>(null);
+  const [form, setForm] = useState<FormState | null>(null);
+  const [saving, setSaving] = useState(false);
+
   const [editSub, setEditSub] = useState<{ user_id: string; tier: Tier; expires_at: string } | null>(null);
 
-  useEffect(() => {
-    const check = async () => {
-      const { data: s } = await supabase.auth.getSession();
-      if (!s.session) { navigate({ to: "/auth", search: { mode: "login" } as never }); return; }
-      setCurrentUserId(s.session.user.id);
-      const { data: r } = await supabase.from("user_roles").select("role").eq("user_id", s.session.user.id).eq("role", "admin").maybeSingle();
-      if (!r) { setAuthorized(false); return; }
-      setAuthorized(true);
-      reload();
-    };
-    check();
-  }, [navigate]);
-
-  const reload = async () => {
+  const reload = useCallback(async () => {
     const [{ data: cats }, { data: mods }, { data: ls }, { data: sb }, { data: pf }] = await Promise.all([
       supabase.from("categories").select("*").order("sort_order"),
       supabase.from("modules").select("*").order("sort_order"),
@@ -111,88 +69,152 @@ function AdminPage() {
     setLessons((ls ?? []) as Lesson[]);
     setSubs((sb ?? []) as Subscription[]);
     setProfiles((pf ?? []) as Profile[]);
-  };
+  }, []);
 
-  // ---- Categories
-  const saveCategory = async () => {
-    if (!editCat?.title) return toast.error("Título obrigatório");
-    const payload = {
-      title: editCat.title,
-      slug: editCat.slug || slugify(editCat.title),
-      description: editCat.description ?? null,
-      cover_url: editCat.cover_url ?? null,
-      sort_order: editCat.sort_order ?? 0,
-      access_tier: (editCat.access_tier ?? "free") as Tier,
+  useEffect(() => {
+    const check = async () => {
+      const { data: s } = await supabase.auth.getSession();
+      if (!s.session) { navigate({ to: "/auth", search: { mode: "login" } as never }); return; }
+      setCurrentUserId(s.session.user.id);
+      const { data: r } = await supabase.from("user_roles").select("role").eq("user_id", s.session.user.id).eq("role", "admin").maybeSingle();
+      if (!r) { setAuthorized(false); return; }
+      setAuthorized(true);
+      reload();
     };
-    const { error } = editCat.id
-      ? await supabase.from("categories").update(payload).eq("id", editCat.id)
-      : await supabase.from("categories").insert(payload);
-    if (error) return toast.error(error.message);
-    toast.success(editCat.id ? "Tema atualizado" : "Tema criado");
-    setEditCat(null); reload();
-  };
-  const deleteCategory = async (id: string) => {
-    if (!confirm("Excluir tema, módulos e aulas?")) return;
-    const { error } = await supabase.from("categories").delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Tema excluído"); reload();
-  };
+    check();
+  }, [navigate, reload]);
 
-  // ---- Modules
-  const saveModule = async () => {
-    if (!editMod?.title || !editMod?.category_id) return toast.error("Título e tema obrigatórios");
-    const payload = {
-      category_id: editMod.category_id,
-      title: editMod.title,
-      description: editMod.description ?? null,
-      cover_url: editMod.cover_url ?? null,
-      sort_order: editMod.sort_order ?? 0,
-      access_tier: (editMod.access_tier ?? "free") as Tier,
-    };
-    const { error } = editMod.id
-      ? await supabase.from("modules").update(payload).eq("id", editMod.id)
-      : await supabase.from("modules").insert(payload);
-    if (error) return toast.error(error.message);
-    toast.success(editMod.id ? "Módulo atualizado" : "Módulo criado");
-    setEditMod(null); reload();
-  };
-  const deleteModule = async (id: string) => {
-    if (!confirm("Excluir módulo e suas aulas?")) return;
-    const { error } = await supabase.from("modules").delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Módulo excluído"); reload();
-  };
+  // ── Form openers ──
+  const openCreate = useCallback((kind: FormState["kind"], parentId?: string, categoryId?: string) => {
+    const sortOrder = kind === "category" ? categories.length
+      : kind === "module" ? modules.filter((m) => m.category_id === parentId).length
+      : lessons.filter((l) => l.module_id === parentId).length;
+    setForm({
+      mode: "create", kind, parentId, categoryId,
+      title: "", tier: "free",
+      panda_embed_url: "", description: "", cover_url: null, slug: "", sort_order: sortOrder,
+    });
+  }, [categories, modules, lessons]);
 
-  // ---- Lessons
-  const saveLesson = async () => {
-    if (!editLesson?.title || !editLesson.panda_embed_url || !editLesson.module_id || !editLesson.category_id)
-      return toast.error("Título, vídeo, tema e módulo obrigatórios");
-    const payload = {
-      category_id: editLesson.category_id,
-      module_id: editLesson.module_id,
-      title: editLesson.title,
-      description: editLesson.description ?? null,
-      panda_embed_url: editLesson.panda_embed_url,
-      duration_seconds: editLesson.duration_seconds ?? null,
-      sort_order: editLesson.sort_order ?? 0,
-      published: editLesson.published ?? true,
-      access_tier: (editLesson.access_tier ?? "free") as Tier,
-    };
-    const { error } = editLesson.id
-      ? await supabase.from("lessons").update(payload).eq("id", editLesson.id)
-      : await supabase.from("lessons").insert(payload);
-    if (error) return toast.error(error.message);
-    toast.success(editLesson.id ? "Aula atualizada" : "Aula criada");
-    setEditLesson(null); reload();
-  };
-  const deleteLesson = async (id: string) => {
-    if (!confirm("Excluir esta aula?")) return;
-    const { error } = await supabase.from("lessons").delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Aula excluída"); reload();
-  };
+  const openEdit = useCallback((kind: FormState["kind"], recordId: string) => {
+    if (kind === "category") {
+      const cat = categories.find((c) => c.id === recordId); if (!cat) return;
+      setForm({ mode: "edit", kind: "category", recordId, title: cat.title, tier: cat.access_tier,
+        slug: cat.slug, description: cat.description ?? "", cover_url: cat.cover_url, sort_order: cat.sort_order });
+    } else if (kind === "module") {
+      const mod = modules.find((m) => m.id === recordId); if (!mod) return;
+      setForm({ mode: "edit", kind: "module", recordId, parentId: mod.category_id, title: mod.title, tier: mod.access_tier,
+        description: mod.description ?? "", cover_url: mod.cover_url, sort_order: mod.sort_order });
+    } else {
+      const lsn = lessons.find((l) => l.id === recordId); if (!lsn) return;
+      setForm({ mode: "edit", kind: "lesson", recordId, parentId: lsn.module_id ?? undefined, categoryId: lsn.category_id,
+        title: lsn.title, tier: lsn.access_tier, panda_embed_url: lsn.panda_embed_url, sort_order: lsn.sort_order });
+    }
+  }, [categories, modules, lessons]);
 
-  // ---- Subscriptions
+  // ── Save / Delete ──
+  const handleSave = useCallback(async (f: FormState) => {
+    if (!f.title.trim()) return;
+    setSaving(true);
+    try {
+      let created: CreatedPayload | undefined;
+      if (f.mode === "create") {
+        if (f.kind === "category") {
+          const { data, error } = await supabase.from("categories").insert({
+            title: f.title, slug: f.slug || slugify(f.title),
+            description: f.description || null, cover_url: f.cover_url ?? null,
+            sort_order: f.sort_order ?? categories.length, access_tier: f.tier,
+          }).select("id").single();
+          if (error) throw error;
+          if (data) created = { kind: "category", id: data.id };
+          toast.success("Tema criado!");
+        } else if (f.kind === "module") {
+          const { data, error } = await supabase.from("modules").insert({
+            title: f.title, category_id: f.parentId!,
+            description: f.description || null, cover_url: f.cover_url ?? null,
+            sort_order: f.sort_order ?? modules.filter((m) => m.category_id === f.parentId).length,
+            access_tier: f.tier,
+          }).select("id").single();
+          if (error) throw error;
+          if (data) created = { kind: "module", id: data.id, categoryId: f.parentId };
+          toast.success("Módulo criado!");
+        } else {
+          const { data, error } = await supabase.from("lessons").insert({
+            title: f.title, module_id: f.parentId!, category_id: f.categoryId!,
+            panda_embed_url: f.panda_embed_url ?? "",
+            sort_order: f.sort_order ?? lessons.filter((l) => l.module_id === f.parentId).length,
+            published: true, access_tier: f.tier,
+          }).select("id").single();
+          if (error) throw error;
+          if (data) created = { kind: "lesson", id: data.id, categoryId: f.categoryId, moduleId: f.parentId };
+          toast.success("Aula criada!");
+        }
+      } else {
+        if (f.kind === "category") {
+          const { error } = await supabase.from("categories").update({
+            title: f.title, access_tier: f.tier,
+            slug: f.slug || slugify(f.title),
+            description: f.description || null, cover_url: f.cover_url ?? null,
+            sort_order: f.sort_order ?? 0,
+          }).eq("id", f.recordId!);
+          if (error) throw error; toast.success("Tema atualizado!");
+        } else if (f.kind === "module") {
+          const { error } = await supabase.from("modules").update({
+            title: f.title, access_tier: f.tier,
+            description: f.description || null, cover_url: f.cover_url ?? null,
+            sort_order: f.sort_order ?? 0,
+          }).eq("id", f.recordId!);
+          if (error) throw error; toast.success("Módulo atualizado!");
+        } else {
+          const { error } = await supabase.from("lessons").update({
+            title: f.title, access_tier: f.tier,
+            panda_embed_url: f.panda_embed_url ?? "",
+            sort_order: f.sort_order ?? 0,
+          }).eq("id", f.recordId!);
+          if (error) throw error; toast.success("Aula atualizada!");
+        }
+      }
+      setForm(null);
+      await reload();
+      if (created) {
+        if (created.kind === "category") { setSelectedCat(created.id); setSelectedMod(null); }
+        else if (created.kind === "module") { setSelectedCat(created.categoryId ?? null); setSelectedMod(created.id); }
+        else { setSelectedCat(created.categoryId ?? null); setSelectedMod(created.moduleId ?? null); }
+      }
+    } catch (e: any) { toast.error(e.message ?? "Erro ao salvar"); }
+    finally { setSaving(false); }
+  }, [categories, modules, lessons, reload]);
+
+  const handleDelete = useCallback(async () => {
+    if (!form?.recordId) return;
+    const confirmMsg = form.kind === "category" ? "Excluir tema e todos os módulos/aulas?" : form.kind === "module" ? "Excluir módulo e suas aulas?" : "Excluir esta aula?";
+    if (!confirm(confirmMsg)) return;
+    setSaving(true);
+    try {
+      const table = form.kind === "category" ? "categories" : form.kind === "module" ? "modules" : "lessons";
+      const { error } = await supabase.from(table).delete().eq("id", form.recordId);
+      if (error) throw error;
+      toast.success("Excluído!");
+      setForm(null);
+      await reload();
+    } catch (e: any) { toast.error(e.message ?? "Erro ao excluir"); }
+    finally { setSaving(false); }
+  }, [form, reload]);
+
+  // Quick delete (from list-row trash icons) without opening the form
+  const quickDelete = useCallback(async (kind: FormState["kind"], recordId: string) => {
+    const confirmMsg = kind === "category" ? "Excluir tema e todos os módulos/aulas?" : kind === "module" ? "Excluir módulo e suas aulas?" : "Excluir esta aula?";
+    if (!confirm(confirmMsg)) return;
+    const table = kind === "category" ? "categories" : kind === "module" ? "modules" : "lessons";
+    const { error } = await supabase.from(table).delete().eq("id", recordId);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Excluído!");
+    if (kind === "category" && selectedCat === recordId) { setSelectedCat(null); setSelectedMod(null); }
+    if (kind === "module" && selectedMod === recordId) setSelectedMod(null);
+    await reload();
+  }, [reload, selectedCat, selectedMod]);
+
+  // ── Subscriptions ──
   const saveSub = async () => {
     if (!editSub?.user_id) return toast.error("Selecione um usuário");
     const payload = {
@@ -238,43 +260,37 @@ function AdminPage() {
           </TabsList>
 
           <TabsContent value="content" className="mt-6">
+            {form && (
+              <div className="mb-4 max-w-md">
+                <NodeForm
+                  form={form}
+                  saving={saving}
+                  onSave={handleSave}
+                  onClose={() => setForm(null)}
+                  onDelete={form.mode === "edit" ? handleDelete : undefined}
+                  currentUserId={currentUserId}
+                  isAdmin={true}
+                  embedded
+                />
+              </div>
+            )}
+
             <div className="grid gap-6 lg:grid-cols-3">
               {/* ===== Categories ===== */}
               <Card className="border-border/60 bg-gradient-card p-5">
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="text-lg font-bold">Temas</h2>
-                  <Button size="sm" onClick={() => setEditCat({ sort_order: categories.length, access_tier: "free" })} className="bg-gradient-primary text-primary-foreground"><Plus className="mr-1 h-4 w-4" />Novo</Button>
+                  <Button size="sm" onClick={() => openCreate("category")} className="bg-gradient-primary text-primary-foreground"><Plus className="mr-1 h-4 w-4" />Novo</Button>
                 </div>
-                {editCat && (
-                  <Card className="mb-4 border-primary/40 p-4">
-                    <div className="space-y-3">
-                      <div><Label>Título</Label><Input value={editCat.title ?? ""} onChange={(e) => setEditCat({ ...editCat, title: e.target.value, slug: editCat.id ? editCat.slug : slugify(e.target.value) })} /></div>
-                      <div><Label>Slug</Label><Input value={editCat.slug ?? ""} onChange={(e) => setEditCat({ ...editCat, slug: e.target.value })} /></div>
-                      <div><Label>Descrição</Label><Textarea rows={2} value={editCat.description ?? ""} onChange={(e) => setEditCat({ ...editCat, description: e.target.value })} /></div>
-                      <div><Label>Capa</Label><CoverUpload value={editCat.cover_url} onChange={async (url) => {
-                        setEditCat({ ...editCat, cover_url: url });
-                        if (editCat.id) {
-                          const { error } = await supabase.from("categories").update({ cover_url: url }).eq("id", editCat.id);
-                          if (error) toast.error(error.message); else { toast.success("Capa salva"); reload(); }
-                        }
-                      }} folder="categories" /></div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div><Label>Ordem</Label><Input type="number" value={editCat.sort_order ?? 0} onChange={(e) => setEditCat({ ...editCat, sort_order: Number(e.target.value) })} /></div>
-                        <div><Label>Acesso</Label><TierSelect value={editCat.access_tier ?? "free"} onChange={(v) => setEditCat({ ...editCat, access_tier: v })} /></div>
-                      </div>
-                      <div className="flex gap-2"><Button onClick={saveCategory} className="bg-gradient-primary text-primary-foreground"><Save className="mr-1 h-4 w-4" />Salvar</Button><Button variant="ghost" onClick={() => setEditCat(null)}><X className="h-4 w-4" /></Button></div>
-                    </div>
-                  </Card>
-                )}
                 <div className="space-y-2">
                   {categories.map((c) => (
                     <div key={c.id} className={`flex items-center gap-2 rounded-lg border p-2 ${selectedCat === c.id ? "border-primary bg-primary/5" : "border-border/60"}`}>
-                      <button onClick={() => { setSelectedCat(c.id); setSelectedMod(null); setEditMod(null); setEditLesson(null); }} className="flex-1 text-left">
+                      <button onClick={() => { setSelectedCat(c.id); setSelectedMod(null); }} className="flex-1 text-left">
                         <div className="font-semibold text-sm">{c.title}</div>
                         <div className="text-xs text-muted-foreground">{c.access_tier !== "free" && `[${c.access_tier}] `}{modules.filter(m => m.category_id === c.id).length} mód.</div>
                       </button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(c.id); setSelectedMod(null); setEditMod(null); setEditLesson(null); setEditCat(c); }}><Pencil className="h-3 w-3" /></Button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteCategory(c.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(c.id); setSelectedMod(null); openEdit("category", c.id); }}><Pencil className="h-3 w-3" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); quickDelete("category", c.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                     </div>
                   ))}
                   {categories.length === 0 && <p className="text-sm text-muted-foreground">Nenhum tema.</p>}
@@ -285,31 +301,24 @@ function AdminPage() {
               <Card className="border-border/60 bg-gradient-card p-5">
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="text-lg font-bold">Módulos</h2>
-                  <Button size="sm" disabled={!selectedCat} onClick={() => setEditMod({ category_id: selectedCat!, sort_order: modulesForSelected.length, access_tier: "free" })} className="bg-gradient-primary text-primary-foreground"><Plus className="mr-1 h-4 w-4" />Novo</Button>
+                  <Button
+                    size="sm"
+                    disabled={!selectedCat}
+                    title={!selectedCat ? "Selecione um tema primeiro" : undefined}
+                    onClick={() => selectedCat && openCreate("module", selectedCat)}
+                    className="bg-gradient-primary text-primary-foreground"
+                  ><Plus className="mr-1 h-4 w-4" />Novo</Button>
                 </div>
                 {!selectedCat && <p className="text-sm text-muted-foreground">Selecione um tema.</p>}
-                {editMod && (
-                  <Card className="mb-4 border-primary/40 p-4">
-                    <div className="space-y-3">
-                      <div><Label>Título</Label><Input value={editMod.title ?? ""} onChange={(e) => setEditMod({ ...editMod, title: e.target.value })} /></div>
-                      <div><Label>Descrição</Label><Textarea rows={2} value={editMod.description ?? ""} onChange={(e) => setEditMod({ ...editMod, description: e.target.value })} /></div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div><Label>Ordem</Label><Input type="number" value={editMod.sort_order ?? 0} onChange={(e) => setEditMod({ ...editMod, sort_order: Number(e.target.value) })} /></div>
-                        <div><Label>Acesso</Label><TierSelect value={editMod.access_tier ?? "free"} onChange={(v) => setEditMod({ ...editMod, access_tier: v })} /></div>
-                      </div>
-                      <div className="flex gap-2"><Button onClick={saveModule} className="bg-gradient-primary text-primary-foreground"><Save className="mr-1 h-4 w-4" />Salvar</Button><Button variant="ghost" onClick={() => setEditMod(null)}><X className="h-4 w-4" /></Button></div>
-                    </div>
-                  </Card>
-                )}
                 <div className="space-y-2">
                   {selectedCat && modulesForSelected.map((m) => (
                     <div key={m.id} className={`flex items-center gap-2 rounded-lg border p-2 ${selectedMod === m.id ? "border-primary bg-primary/5" : "border-border/60"}`}>
-                      <button onClick={() => { setSelectedMod(m.id); setEditCat(null); setEditLesson(null); }} className="flex-1 text-left">
+                      <button onClick={() => setSelectedMod(m.id)} className="flex-1 text-left">
                         <div className="font-semibold text-sm">{m.title}</div>
                         <div className="text-xs text-muted-foreground">{m.access_tier !== "free" && `[${m.access_tier}] `}{lessons.filter(l => l.module_id === m.id).length} aulas</div>
                       </button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(m.category_id); setSelectedMod(m.id); setEditCat(null); setEditLesson(null); setEditMod(m); }}><Pencil className="h-3 w-3" /></Button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteModule(m.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(m.category_id); setSelectedMod(m.id); openEdit("module", m.id); }}><Pencil className="h-3 w-3" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); quickDelete("module", m.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                     </div>
                   ))}
                   {selectedCat && modulesForSelected.length === 0 && <p className="text-sm text-muted-foreground">Nenhum módulo.</p>}
@@ -320,30 +329,15 @@ function AdminPage() {
               <Card className="border-border/60 bg-gradient-card p-5">
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="text-lg font-bold">Aulas</h2>
-                  <Button size="sm" disabled={!selectedMod} onClick={() => setEditLesson({ module_id: selectedMod!, category_id: selectedCat!, sort_order: lessonsForSelected.length, published: true, access_tier: "free" })} className="bg-gradient-primary text-primary-foreground"><Plus className="mr-1 h-4 w-4" />Nova</Button>
+                  <Button
+                    size="sm"
+                    disabled={!selectedMod}
+                    title={!selectedMod ? "Selecione um módulo primeiro" : undefined}
+                    onClick={() => selectedMod && selectedCat && openCreate("lesson", selectedMod, selectedCat)}
+                    className="bg-gradient-primary text-primary-foreground"
+                  ><Plus className="mr-1 h-4 w-4" />Nova</Button>
                 </div>
                 {!selectedMod && <p className="text-sm text-muted-foreground">Selecione um módulo.</p>}
-                {editLesson && (
-                  <Card className="mb-4 border-primary/40 p-4">
-                    <div className="space-y-3">
-                      <div><Label>Título</Label><Input value={editLesson.title ?? ""} onChange={(e) => setEditLesson({ ...editLesson, title: e.target.value })} /></div>
-                      <LessonVideoFieldAdmin value={editLesson.panda_embed_url ?? ""} onChange={(v) => setEditLesson({ ...editLesson, panda_embed_url: v })} />
-                      <div><Label>Descrição</Label><Textarea rows={2} value={editLesson.description ?? ""} onChange={(e) => setEditLesson({ ...editLesson, description: e.target.value })} /></div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div><Label>Duração (s)</Label><Input type="number" value={editLesson.duration_seconds ?? ""} onChange={(e) => setEditLesson({ ...editLesson, duration_seconds: e.target.value ? Number(e.target.value) : null })} /></div>
-                        <div><Label>Ordem</Label><Input type="number" value={editLesson.sort_order ?? 0} onChange={(e) => setEditLesson({ ...editLesson, sort_order: Number(e.target.value) })} /></div>
-                      </div>
-                      {editLesson.id && currentUserId && (
-                        <div className="rounded-lg border border-border/60 bg-card/40 p-3">
-                          <LessonExtras lessonId={editLesson.id} userId={currentUserId} isAdmin={true} showQA={false} layout="stacked" />
-                        </div>
-                      )}
-                      <div><Label>Acesso</Label><TierSelect value={editLesson.access_tier ?? "free"} onChange={(v) => setEditLesson({ ...editLesson, access_tier: v })} /></div>
-                      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editLesson.published ?? true} onChange={(e) => setEditLesson({ ...editLesson, published: e.target.checked })} />Publicada</label>
-                      <div className="flex gap-2"><Button onClick={saveLesson} className="bg-gradient-primary text-primary-foreground"><Save className="mr-1 h-4 w-4" />Salvar</Button><Button variant="ghost" onClick={() => setEditLesson(null)}><X className="h-4 w-4" /></Button></div>
-                    </div>
-                  </Card>
-                )}
                 <div className="space-y-2">
                   {selectedMod && lessonsForSelected.map((l) => (
                     <div key={l.id} className="flex items-center gap-2 rounded-lg border border-border/60 p-2">
@@ -351,8 +345,8 @@ function AdminPage() {
                         <div className="font-semibold text-sm">{l.title}</div>
                         <div className="text-xs text-muted-foreground">{l.access_tier !== "free" && `[${l.access_tier}] `}{!l.published && "Rascunho"}</div>
                       </div>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(l.category_id); setSelectedMod(l.module_id); setEditCat(null); setEditMod(null); setEditLesson(l); }}><Pencil className="h-3 w-3" /></Button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteLesson(l.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); openEdit("lesson", l.id); }}><Pencil className="h-3 w-3" /></Button>
+                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); quickDelete("lesson", l.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                     </div>
                   ))}
                   {selectedMod && lessonsForSelected.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma aula.</p>}
@@ -408,13 +402,18 @@ function AdminPage() {
 
           <TabsContent value="flow" className="mt-6">
             <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Carregando...</div>}>
-              <FlowBuilder onRefresh={async (created) => {
-                await reload();
-                if (!created) return;
-                if (created.kind === "category") { setSelectedCat(created.id); setSelectedMod(null); }
-                else if (created.kind === "module") { setSelectedCat(created.categoryId ?? null); setSelectedMod(created.id); }
-                else if (created.kind === "lesson") { setSelectedCat(created.categoryId ?? null); setSelectedMod(created.moduleId ?? null); }
-              }} />
+              <FlowBuilder
+                cats={categories}
+                mods={modules}
+                lsns={lessons}
+                form={form}
+                saving={saving}
+                onOpenCreate={openCreate}
+                onOpenEdit={openEdit}
+                onCloseForm={() => setForm(null)}
+                onSave={handleSave}
+                onDelete={handleDelete}
+              />
             </Suspense>
           </TabsContent>
 
