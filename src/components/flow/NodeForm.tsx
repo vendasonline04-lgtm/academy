@@ -99,12 +99,17 @@ export function NodeForm({ form, onSave, onClose, onDelete, saving, currentUserI
             style={{ marginTop: 4, fontSize: 12 }} />
         </div>
       )}
-      {form.kind === "category" && (
+      {(form.kind === "category" || form.kind === "module") && (
         <div style={{ marginBottom: 10 }}>
-          <Label style={{ fontSize: 12, color: "#6b7280" }}>Capa</Label>
+          <Label style={{ fontSize: 12, color: "#6b7280" }}>
+            Capa {form.kind === "module" && <span style={{ color: "#9ca3af", fontWeight: 400 }}>(1080×1920)</span>}
+          </Label>
           <div style={{ marginTop: 4 }}>
-            <CoverUpload value={local.cover_url ?? null} onChange={(url) => setLocal({ ...local, cover_url: url })}
-              folder="categories" />
+            <CoverUpload
+              value={local.cover_url ?? null}
+              onChange={(url) => setLocal({ ...local, cover_url: url })}
+              folder={form.kind === "category" ? "categories" : "modules"}
+            />
           </div>
         </div>
       )}
