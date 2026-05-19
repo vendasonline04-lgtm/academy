@@ -260,16 +260,14 @@ function ModuloPage() {
             <div className="flex flex-1 flex-col overflow-y-auto">
 
               {/* ── Video section com fundo temático ── */}
-              <div className="w-full bg-gradient-to-b from-primary/10 via-primary/5 to-background px-4 pt-5 pb-6">
-                <div className="mx-auto max-w-3xl">
+              <div className="w-full bg-gradient-to-b from-primary/10 via-primary/5 to-background">
 
                   {/* "Aula X de Y" acima da barra de progresso */}
                   {active && (
-                    <div className="mb-3 flex items-center justify-between">
+                    <div className="flex items-center justify-between px-4 pt-4 pb-2">
                       <p className="text-xs font-bold uppercase tracking-widest text-primary">
                         Aula {lessons.findIndex((l) => l.id === active.id) + 1} de {lessons.length}
                       </p>
-                      {/* Mini progress bar */}
                       <div className="flex items-center gap-2">
                         <div className="h-1.5 w-28 overflow-hidden rounded-full bg-primary/15">
                           <div
@@ -277,15 +275,14 @@ function ModuloPage() {
                             style={{ width: `${progressPct}%` }}
                           />
                         </div>
-                        <span className="text-xs text-muted-foreground">
-                          {Math.round(progressPct)}%
-                        </span>
+                        <span className="text-xs text-muted-foreground">{Math.round(progressPct)}%</span>
                       </div>
                     </div>
                   )}
 
-                  {/* Video card centralizado */}
-                  <Card className="overflow-hidden rounded-2xl border border-primary/20 bg-zinc-950 p-0 shadow-lg">
+                  {/* Video card — quase full-width, px-2 para mostrar as bordas arredondadas */}
+                  <div className="px-2">
+                  <Card className="overflow-hidden rounded-2xl border-0 bg-zinc-950 shadow-xl">
                     <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, width: "100%" }}>
                       {active && !activeLocked && activeVideo ? (
                         activeVideo.isEmbed ? (
@@ -325,10 +322,11 @@ function ModuloPage() {
                       ) : null}
                     </div>
                   </Card>
+                  </div>
 
-                  {/* Título + botões de ação abaixo do vídeo */}
+                  {/* Título + botões abaixo do vídeo */}
                   {active && (
-                    <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 pb-5">
                       <h2 className="text-lg font-bold sm:text-xl">{active.title}</h2>
                       {!activeLocked && (
                         <div className="flex flex-wrap gap-2">
@@ -354,7 +352,6 @@ function ModuloPage() {
                       )}
                     </div>
                   )}
-                </div>
               </div>
 
               {/* Descrição + extras */}
