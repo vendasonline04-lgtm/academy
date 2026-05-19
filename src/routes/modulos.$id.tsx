@@ -40,7 +40,18 @@ function withTimeout<T>(promise: PromiseLike<T>, ms = 4000): Promise<T | null> {
 function getSafeVideo(value: string | null | undefined) {
   const raw = (value ?? "").trim();
   if (!raw) return null;
-  return { raw, isEmbed: raw.startsWith("<") };
+  const isEmbed = raw.startsWith("<");
+  if (!isEmbed) return { raw, isEmbed, aspectPct: 56.25 };
+  // Extrai width/height do embed para calcular o aspect ratio correto
+  const w = raw.match(/width="(\d+)"/)?.[1];
+  const h = raw.match(/height="(\d+)"/)?.[1];
+  const aspectPct = w && h ? (parseInt(h) / parseInt(w)) * 100 : 56.25;
+  // Remove dimensões fixas e força o iframe a preencher o container
+  const responsive = raw
+    .replace(/\s+width="\d+"/g, "")
+    .replace(/\s+height="\d+"/g, "")
+    .replace(/style="[^"]*"/, 'style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;"');
+  return { raw: responsive, isEmbed, aspectPct };
 }
 
 export const Route = createFileRoute("/modulos/$id")({
@@ -283,7 +294,7 @@ function ModuloPage() {
 
                   {/* Video card centralizado */}
                   <Card className="overflow-hidden rounded-2xl border border-primary/20 bg-zinc-950 p-0 shadow-lg">
-                    <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, width: "100%" }}>
+                    <div style={{ position: "relative", paddingBottom: `${activeVideo?.aspectPct ?? 56.25}%`, height: 0, width: "100%" }}>
                       {active && !activeLocked && activeVideo ? (
                         activeVideo.isEmbed ? (
                           <div
