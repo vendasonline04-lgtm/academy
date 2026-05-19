@@ -270,6 +270,7 @@ export type Database = {
           id: string
           sort_order: number
           title: string
+          unlock_delay_days: number
           updated_at: string
         }
         Insert: {
@@ -281,6 +282,7 @@ export type Database = {
           id?: string
           sort_order?: number
           title: string
+          unlock_delay_days?: number
           updated_at?: string
         }
         Update: {
@@ -292,6 +294,7 @@ export type Database = {
           id?: string
           sort_order?: number
           title?: string
+          unlock_delay_days?: number
           updated_at?: string
         }
         Relationships: [
