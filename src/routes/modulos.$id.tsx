@@ -285,7 +285,7 @@ function ModuloPage() {
                   )}
 
                   {/* Video card centralizado */}
-                  <Card className="overflow-hidden rounded-2xl border border-primary/20 bg-card shadow-lg">
+                  <Card className="overflow-hidden rounded-2xl border border-primary/20 bg-zinc-950 p-0 shadow-lg">
                     <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, width: "100%" }}>
                       {active && !activeLocked && activeVideo ? (
                         activeVideo.isEmbed ? (
@@ -377,7 +377,7 @@ function ModuloPage() {
                   </div>
                   {!activeLocked && userId && (
                     <Suspense fallback={null}>
-                      <LessonExtras lessonId={active.id} userId={userId} isAdmin={isAdmin} />
+                      <LessonExtras lessonId={active.id} userId={userId} isAdmin={isAdmin} hideIfEmpty />
                     </Suspense>
                   )}
                 </div>
