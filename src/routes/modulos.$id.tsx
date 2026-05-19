@@ -260,11 +260,12 @@ function ModuloPage() {
             <div className="flex flex-1 flex-col overflow-y-auto">
 
               {/* ── Video section com fundo temático ── */}
-              <div className="w-full bg-gradient-to-b from-primary/10 via-primary/5 to-background">
+              <div className="w-full bg-gradient-to-b from-primary/10 via-primary/5 to-background px-4 pt-5 pb-6">
+                <div className="mx-auto max-w-3xl">
 
                   {/* "Aula X de Y" acima da barra de progresso */}
                   {active && (
-                    <div className="flex items-center justify-between px-4 pt-4 pb-2">
+                    <div className="mb-3 flex items-center justify-between">
                       <p className="text-xs font-bold uppercase tracking-widest text-primary">
                         Aula {lessons.findIndex((l) => l.id === active.id) + 1} de {lessons.length}
                       </p>
@@ -280,9 +281,8 @@ function ModuloPage() {
                     </div>
                   )}
 
-                  {/* Video card — quase full-width, px-2 para mostrar as bordas arredondadas */}
-                  <div className="px-2">
-                  <Card className="overflow-hidden rounded-2xl border-0 bg-zinc-950 shadow-xl">
+                  {/* Video card centralizado */}
+                  <Card className="overflow-hidden rounded-2xl border border-primary/20 bg-zinc-950 p-0 shadow-lg">
                     <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, width: "100%" }}>
                       {active && !activeLocked && activeVideo ? (
                         activeVideo.isEmbed ? (
@@ -322,11 +322,10 @@ function ModuloPage() {
                       ) : null}
                     </div>
                   </Card>
-                  </div>
 
                   {/* Título + botões abaixo do vídeo */}
                   {active && (
-                    <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 pb-5">
+                    <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
                       <h2 className="text-lg font-bold sm:text-xl">{active.title}</h2>
                       {!activeLocked && (
                         <div className="flex flex-wrap gap-2">
@@ -352,6 +351,7 @@ function ModuloPage() {
                       )}
                     </div>
                   )}
+                </div>
               </div>
 
               {/* Descrição + extras */}
