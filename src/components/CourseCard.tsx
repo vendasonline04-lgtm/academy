@@ -12,6 +12,7 @@ interface CourseCardProps {
   cover_url?: string | null;
   tier?: Tier;
   locked?: boolean;
+  lockedMessage?: string;
   badge?: string;
 }
 
@@ -23,6 +24,7 @@ export function CourseCard({
   cover_url,
   tier = "free",
   locked = false,
+  lockedMessage = "Faça upgrade",
   badge,
 }: CourseCardProps) {
   const content = (
@@ -56,11 +58,11 @@ export function CourseCard({
         )}
 
         {locked && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/70 backdrop-blur-sm">
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/70 backdrop-blur-sm px-3 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-primary shadow-glow">
               <Lock className="h-6 w-6 text-primary-foreground" />
             </div>
-            <p className="mt-2 text-xs font-semibold">Faça upgrade</p>
+            <p className="mt-2 text-xs font-semibold leading-tight">{lockedMessage}</p>
           </div>
         )}
 
