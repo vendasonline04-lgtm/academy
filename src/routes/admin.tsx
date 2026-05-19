@@ -221,17 +221,17 @@ function AdminPage() {
   // ── Reorder ──
   const reorder = useCallback(async (
     table: "categories" | "modules",
-    list: { id: string; sort_order: number }[],
+    list: { id: string }[],
     idx: number,
     dir: -1 | 1,
   ) => {
     const swapIdx = idx + dir;
     if (swapIdx < 0 || swapIdx >= list.length) return;
-    const a = list[idx], b = list[swapIdx];
-    await Promise.all([
-      supabase.from(table).update({ sort_order: b.sort_order }).eq("id", a.id),
-      supabase.from(table).update({ sort_order: a.sort_order }).eq("id", b.id),
-    ]);
+    const reordered = [...list];
+    [reordered[idx], reordered[swapIdx]] = [reordered[swapIdx], reordered[idx]];
+    await Promise.all(
+      reordered.map((item, i) => supabase.from(table).update({ sort_order: i }).eq("id", item.id))
+    );
     reload();
   }, [reload]);
 
@@ -305,18 +305,24 @@ function AdminPage() {
                 </div>
                 <div className="space-y-2">
                   {categories.map((c, idx) => (
-                    <div key={c.id} className={`flex items-center gap-1 rounded-lg border p-2 ${selectedCat === c.id ? "border-primary bg-primary/5" : "border-border/60"}`}>
-                      <div className="flex flex-col">
-                        <Button size="icon" variant="ghost" className="h-4 w-4" onClick={(e) => { e.stopPropagation(); reorder("categories", categories, idx, -1); }} disabled={idx === 0}><ChevronUp className="h-3 w-3" /></Button>
-                        <Button size="icon" variant="ghost" className="h-4 w-4" onClick={(e) => { e.stopPropagation(); reorder("categories", categories, idx, 1); }} disabled={idx === categories.length - 1}><ChevronDown className="h-3 w-3" /></Button>
+                    <div
+                      key={c.id}
+                      onClick={() => { setSelectedCat(c.id); setSelectedMod(null); }}
+                      className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2 transition-colors hover:bg-muted/40 ${selectedCat === c.id ? "border-primary bg-primary/5" : "border-border/60"}`}
+                    >
+                      <div className="flex flex-col gap-0.5" onClick={(e) => e.stopPropagation()}>
+                        <button type="button" disabled={idx === 0} onClick={() => reorder("categories", categories, idx, -1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronUp className="h-3 w-3" /></button>
+                        <button type="button" disabled={idx === categories.length - 1} onClick={() => reorder("categories", categories, idx, 1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronDown className="h-3 w-3" /></button>
                       </div>
-                      <span className="text-xs font-mono text-muted-foreground w-5 text-center">{idx + 1}</span>
-                      <button onClick={() => { setSelectedCat(c.id); setSelectedMod(null); }} className="flex-1 text-left min-w-0">
+                      <span className="w-5 text-center text-xs font-mono text-muted-foreground">{idx + 1}</span>
+                      <div className="flex-1 min-w-0">
                         <div className="font-semibold text-sm truncate">{c.title}</div>
                         <div className="text-xs text-muted-foreground">{c.access_tier !== "free" && `[${c.access_tier}] `}{modules.filter(m => m.category_id === c.id).length} mód.</div>
-                      </button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(c.id); setSelectedMod(null); openEdit("category", c.id); }}><Pencil className="h-3 w-3" /></Button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); quickDelete("category", c.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                      </div>
+                      <div onClick={(e) => e.stopPropagation()} className="flex gap-1">
+                        <Button size="icon" variant="ghost" onClick={() => { setSelectedCat(c.id); setSelectedMod(null); openEdit("category", c.id); }}><Pencil className="h-3 w-3" /></Button>
+                        <Button size="icon" variant="ghost" onClick={() => quickDelete("category", c.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                      </div>
                     </div>
                   ))}
                   {categories.length === 0 && <p className="text-sm text-muted-foreground">Nenhum tema.</p>}
@@ -338,18 +344,24 @@ function AdminPage() {
                 {!selectedCat && <p className="text-sm text-muted-foreground">Selecione um tema.</p>}
                 <div className="space-y-2">
                   {selectedCat && modulesForSelected.map((m, idx) => (
-                    <div key={m.id} className={`flex items-center gap-1 rounded-lg border p-2 ${selectedMod === m.id ? "border-primary bg-primary/5" : "border-border/60"}`}>
-                      <div className="flex flex-col">
-                        <Button size="icon" variant="ghost" className="h-4 w-4" onClick={(e) => { e.stopPropagation(); reorder("modules", modulesForSelected, idx, -1); }} disabled={idx === 0}><ChevronUp className="h-3 w-3" /></Button>
-                        <Button size="icon" variant="ghost" className="h-4 w-4" onClick={(e) => { e.stopPropagation(); reorder("modules", modulesForSelected, idx, 1); }} disabled={idx === modulesForSelected.length - 1}><ChevronDown className="h-3 w-3" /></Button>
+                    <div
+                      key={m.id}
+                      onClick={() => setSelectedMod(m.id)}
+                      className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2 transition-colors hover:bg-muted/40 ${selectedMod === m.id ? "border-primary bg-primary/5" : "border-border/60"}`}
+                    >
+                      <div className="flex flex-col gap-0.5" onClick={(e) => e.stopPropagation()}>
+                        <button type="button" disabled={idx === 0} onClick={() => reorder("modules", modulesForSelected, idx, -1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronUp className="h-3 w-3" /></button>
+                        <button type="button" disabled={idx === modulesForSelected.length - 1} onClick={() => reorder("modules", modulesForSelected, idx, 1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronDown className="h-3 w-3" /></button>
                       </div>
-                      <span className="text-xs font-mono text-muted-foreground w-5 text-center">{idx + 1}</span>
-                      <button onClick={() => setSelectedMod(m.id)} className="flex-1 text-left min-w-0">
+                      <span className="w-5 text-center text-xs font-mono text-muted-foreground">{idx + 1}</span>
+                      <div className="flex-1 min-w-0">
                         <div className="font-semibold text-sm truncate">{m.title}</div>
                         <div className="text-xs text-muted-foreground">{m.access_tier !== "free" && `[${m.access_tier}] `}{lessons.filter(l => l.module_id === m.id).length} aulas{(m.unlock_delay_days ?? 0) > 0 && " · ⏰7d"}</div>
-                      </button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedCat(m.category_id); setSelectedMod(m.id); openEdit("module", m.id); }}><Pencil className="h-3 w-3" /></Button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); quickDelete("module", m.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                      </div>
+                      <div onClick={(e) => e.stopPropagation()} className="flex gap-1">
+                        <Button size="icon" variant="ghost" onClick={() => { setSelectedCat(m.category_id); setSelectedMod(m.id); openEdit("module", m.id); }}><Pencil className="h-3 w-3" /></Button>
+                        <Button size="icon" variant="ghost" onClick={() => quickDelete("module", m.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                      </div>
                     </div>
                   ))}
                   {selectedCat && modulesForSelected.length === 0 && <p className="text-sm text-muted-foreground">Nenhum módulo.</p>}
@@ -370,14 +382,19 @@ function AdminPage() {
                 </div>
                 {!selectedMod && <p className="text-sm text-muted-foreground">Selecione um módulo.</p>}
                 <div className="space-y-2">
-                  {selectedMod && lessonsForSelected.map((l) => (
+                  {selectedMod && lessonsForSelected.map((l, idx) => (
                     <div key={l.id} className="flex items-center gap-2 rounded-lg border border-border/60 p-2">
+                      <div className="flex flex-col gap-0.5">
+                        <button type="button" disabled={idx === 0} onClick={() => reorder("lessons" as any, lessonsForSelected, idx, -1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronUp className="h-3 w-3" /></button>
+                        <button type="button" disabled={idx === lessonsForSelected.length - 1} onClick={() => reorder("lessons" as any, lessonsForSelected, idx, 1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronDown className="h-3 w-3" /></button>
+                      </div>
+                      <span className="w-5 text-center text-xs font-mono text-muted-foreground">{idx + 1}</span>
                       <div className="flex-1 min-w-0">
                         <div className="font-semibold text-sm">{l.title}</div>
                         <div className="text-xs text-muted-foreground">{l.access_tier !== "free" && `[${l.access_tier}] `}{!l.published && "Rascunho"}</div>
                       </div>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); openEdit("lesson", l.id); }}><Pencil className="h-3 w-3" /></Button>
-                      <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); quickDelete("lesson", l.id); }}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                      <Button size="icon" variant="ghost" onClick={() => openEdit("lesson", l.id)}><Pencil className="h-3 w-3" /></Button>
+                      <Button size="icon" variant="ghost" onClick={() => quickDelete("lesson", l.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                     </div>
                   ))}
                   {selectedMod && lessonsForSelected.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma aula.</p>}
