@@ -49,7 +49,12 @@ function AdminPage() {
 
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [selectedMod, setSelectedMod] = useState<string | null>(null);
+  const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set());
+  const [expandedMods, setExpandedMods] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<string>("content");
+
+  const toggleCat = (id: string) => setExpandedCats(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
+  const toggleMod = (id: string) => setExpandedMods(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
 
   const [form, setForm] = useState<FormState | null>(null);
   const [saving, setSaving] = useState(false);
@@ -296,111 +301,113 @@ function AdminPage() {
               </div>
             )}
 
-            <div className="grid gap-6 lg:grid-cols-3">
-              {/* ===== Categories ===== */}
-              <Card className="border-border/60 bg-gradient-card p-5">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-lg font-bold">Temas</h2>
-                  <Button size="sm" onClick={() => openCreate("category")} className="bg-gradient-primary text-primary-foreground"><Plus className="mr-1 h-4 w-4" />Novo</Button>
-                </div>
-                <div className="space-y-2">
-                  {categories.map((c, idx) => (
-                    <div
-                      key={c.id}
-                      onClick={() => { setSelectedCat(c.id); setSelectedMod(null); }}
-                      className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2 transition-colors hover:bg-muted/40 ${selectedCat === c.id ? "border-primary bg-primary/5" : "border-border/60"}`}
-                    >
-                      <div className="flex flex-col gap-0.5" onClick={(e) => e.stopPropagation()}>
-                        <button type="button" disabled={idx === 0} onClick={() => reorder("categories", categories, idx, -1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronUp className="h-3 w-3" /></button>
-                        <button type="button" disabled={idx === categories.length - 1} onClick={() => reorder("categories", categories, idx, 1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronDown className="h-3 w-3" /></button>
-                      </div>
-                      <span className="w-5 text-center text-xs font-mono text-muted-foreground">{idx + 1}</span>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-sm truncate">{c.title}</div>
-                        <div className="text-xs text-muted-foreground">{c.access_tier !== "free" && `[${c.access_tier}] `}{modules.filter(m => m.category_id === c.id).length} mód.</div>
-                      </div>
-                      <div onClick={(e) => e.stopPropagation()} className="flex gap-1">
-                        <Button size="icon" variant="ghost" onClick={() => { setSelectedCat(c.id); setSelectedMod(null); openEdit("category", c.id); }}><Pencil className="h-3 w-3" /></Button>
-                        <Button size="icon" variant="ghost" onClick={() => quickDelete("category", c.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
-                      </div>
-                    </div>
-                  ))}
-                  {categories.length === 0 && <p className="text-sm text-muted-foreground">Nenhum tema.</p>}
-                </div>
-              </Card>
+            <Card className="border-border/60 bg-gradient-card p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-bold">Estrutura do Curso</h2>
+                <Button size="sm" onClick={() => openCreate("category")} className="bg-gradient-primary text-primary-foreground">
+                  <Plus className="mr-1 h-4 w-4" />Novo Tema
+                </Button>
+              </div>
 
-              {/* ===== Modules ===== */}
-              <Card className="border-border/60 bg-gradient-card p-5">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-lg font-bold">Módulos</h2>
-                  <Button
-                    size="sm"
-                    disabled={!selectedCat}
-                    title={!selectedCat ? "Selecione um tema primeiro" : undefined}
-                    onClick={() => selectedCat && openCreate("module", selectedCat)}
-                    className="bg-gradient-primary text-primary-foreground"
-                  ><Plus className="mr-1 h-4 w-4" />Novo</Button>
-                </div>
-                {!selectedCat && <p className="text-sm text-muted-foreground">Selecione um tema.</p>}
-                <div className="space-y-2">
-                  {selectedCat && modulesForSelected.map((m, idx) => (
-                    <div
-                      key={m.id}
-                      onClick={() => setSelectedMod(m.id)}
-                      className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2 transition-colors hover:bg-muted/40 ${selectedMod === m.id ? "border-primary bg-primary/5" : "border-border/60"}`}
-                    >
-                      <div className="flex flex-col gap-0.5" onClick={(e) => e.stopPropagation()}>
-                        <button type="button" disabled={idx === 0} onClick={() => reorder("modules", modulesForSelected, idx, -1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronUp className="h-3 w-3" /></button>
-                        <button type="button" disabled={idx === modulesForSelected.length - 1} onClick={() => reorder("modules", modulesForSelected, idx, 1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronDown className="h-3 w-3" /></button>
-                      </div>
-                      <span className="w-5 text-center text-xs font-mono text-muted-foreground">{idx + 1}</span>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-sm truncate">{m.title}</div>
-                        <div className="text-xs text-muted-foreground">{m.access_tier !== "free" && `[${m.access_tier}] `}{lessons.filter(l => l.module_id === m.id).length} aulas{(m.unlock_delay_days ?? 0) > 0 && " · ⏰7d"}</div>
-                      </div>
-                      <div onClick={(e) => e.stopPropagation()} className="flex gap-1">
-                        <Button size="icon" variant="ghost" onClick={() => { setSelectedCat(m.category_id); setSelectedMod(m.id); openEdit("module", m.id); }}><Pencil className="h-3 w-3" /></Button>
-                        <Button size="icon" variant="ghost" onClick={() => quickDelete("module", m.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
-                      </div>
-                    </div>
-                  ))}
-                  {selectedCat && modulesForSelected.length === 0 && <p className="text-sm text-muted-foreground">Nenhum módulo.</p>}
-                </div>
-              </Card>
+              <div className="space-y-2">
+                {categories.length === 0 && <p className="text-sm text-muted-foreground">Nenhum tema ainda. Clique em "Novo Tema" para começar.</p>}
 
-              {/* ===== Lessons ===== */}
-              <Card className="border-border/60 bg-gradient-card p-5">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-lg font-bold">Aulas</h2>
-                  <Button
-                    size="sm"
-                    disabled={!selectedMod}
-                    title={!selectedMod ? "Selecione um módulo primeiro" : undefined}
-                    onClick={() => selectedMod && selectedCat && openCreate("lesson", selectedMod, selectedCat)}
-                    className="bg-gradient-primary text-primary-foreground"
-                  ><Plus className="mr-1 h-4 w-4" />Nova</Button>
-                </div>
-                {!selectedMod && <p className="text-sm text-muted-foreground">Selecione um módulo.</p>}
-                <div className="space-y-2">
-                  {selectedMod && lessonsForSelected.map((l, idx) => (
-                    <div key={l.id} className="flex items-center gap-2 rounded-lg border border-border/60 p-2">
-                      <div className="flex flex-col gap-0.5">
-                        <button type="button" disabled={idx === 0} onClick={() => reorder("lessons" as any, lessonsForSelected, idx, -1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronUp className="h-3 w-3" /></button>
-                        <button type="button" disabled={idx === lessonsForSelected.length - 1} onClick={() => reorder("lessons" as any, lessonsForSelected, idx, 1)} className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-30"><ChevronDown className="h-3 w-3" /></button>
+                {categories.map((cat, catIdx) => {
+                  const catMods = modules.filter(m => m.category_id === cat.id);
+                  const isOpen = expandedCats.has(cat.id);
+                  return (
+                    <div key={cat.id} className="rounded-xl border border-border/60 overflow-hidden">
+                      {/* ── Tema row ── */}
+                      <div className="flex items-center gap-2 bg-primary/5 px-3 py-2">
+                        <div className="flex flex-col">
+                          <button type="button" disabled={catIdx === 0} onClick={() => reorder("categories", categories, catIdx, -1)} className="flex h-4 w-4 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25"><ChevronUp className="h-3 w-3" /></button>
+                          <button type="button" disabled={catIdx === categories.length - 1} onClick={() => reorder("categories", categories, catIdx, 1)} className="flex h-4 w-4 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25"><ChevronDown className="h-3 w-3" /></button>
+                        </div>
+                        <span className="w-6 text-center text-xs font-bold text-primary">{catIdx + 1}</span>
+                        <button
+                          type="button"
+                          className="flex flex-1 items-center gap-2 text-left"
+                          onClick={() => toggleCat(cat.id)}
+                        >
+                          <span className="text-xs">{isOpen ? "▾" : "▸"}</span>
+                          <span className="font-bold text-sm flex-1 truncate">{cat.title}</span>
+                          <span className="text-xs text-muted-foreground shrink-0">{cat.access_tier !== "free" ? `[${cat.access_tier}] ` : ""}{catMods.length} módulo{catMods.length !== 1 ? "s" : ""}</span>
+                        </button>
+                        <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => openEdit("category", cat.id)}><Pencil className="h-3 w-3" /></Button>
+                        <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => quickDelete("category", cat.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                       </div>
-                      <span className="w-5 text-center text-xs font-mono text-muted-foreground">{idx + 1}</span>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-sm">{l.title}</div>
-                        <div className="text-xs text-muted-foreground">{l.access_tier !== "free" && `[${l.access_tier}] `}{!l.published && "Rascunho"}</div>
-                      </div>
-                      <Button size="icon" variant="ghost" onClick={() => openEdit("lesson", l.id)}><Pencil className="h-3 w-3" /></Button>
-                      <Button size="icon" variant="ghost" onClick={() => quickDelete("lesson", l.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+
+                      {/* ── Módulos (expansível) ── */}
+                      {isOpen && (
+                        <div className="border-t border-border/40 bg-background/50 px-3 py-2 space-y-1.5">
+                          {catMods.length === 0 && (
+                            <p className="py-1 text-xs text-muted-foreground">Nenhum módulo. Adicione abaixo.</p>
+                          )}
+                          {catMods.map((mod, modIdx) => {
+                            const modLessons = lessons.filter(l => l.module_id === mod.id);
+                            const isModOpen = expandedMods.has(mod.id);
+                            return (
+                              <div key={mod.id} className="rounded-lg border border-border/50 overflow-hidden">
+                                {/* Módulo row */}
+                                <div className="flex items-center gap-2 bg-blue-50/50 dark:bg-blue-950/20 px-3 py-1.5">
+                                  <div className="flex flex-col">
+                                    <button type="button" disabled={modIdx === 0} onClick={() => reorder("modules", catMods, modIdx, -1)} className="flex h-4 w-4 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25"><ChevronUp className="h-3 w-3" /></button>
+                                    <button type="button" disabled={modIdx === catMods.length - 1} onClick={() => reorder("modules", catMods, modIdx, 1)} className="flex h-4 w-4 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25"><ChevronDown className="h-3 w-3" /></button>
+                                  </div>
+                                  <span className="w-5 text-center text-xs font-bold text-blue-600">{modIdx + 1}</span>
+                                  <button
+                                    type="button"
+                                    className="flex flex-1 items-center gap-2 text-left"
+                                    onClick={() => toggleMod(mod.id)}
+                                  >
+                                    <span className="text-xs">{isModOpen ? "▾" : "▸"}</span>
+                                    <span className="text-sm font-semibold flex-1 truncate">{mod.title}</span>
+                                    <span className="text-xs text-muted-foreground shrink-0">
+                                      {modLessons.length} aula{modLessons.length !== 1 ? "s" : ""}
+                                      {(mod.unlock_delay_days ?? 0) > 0 && " · ⏰7d"}
+                                    </span>
+                                  </button>
+                                  <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => { setSelectedCat(cat.id); openEdit("module", mod.id); }}><Pencil className="h-3 w-3" /></Button>
+                                  <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => quickDelete("module", mod.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                                </div>
+
+                                {/* Aulas (expansível) */}
+                                {isModOpen && (
+                                  <div className="border-t border-border/40 bg-background/80 px-3 py-2 space-y-1">
+                                    {modLessons.length === 0 && <p className="py-1 text-xs text-muted-foreground">Nenhuma aula.</p>}
+                                    {modLessons.map((lsn, lsnIdx) => (
+                                      <div key={lsn.id} className="flex items-center gap-2 rounded-md border border-border/40 bg-green-50/30 dark:bg-green-950/10 px-2 py-1">
+                                        <div className="flex flex-col">
+                                          <button type="button" disabled={lsnIdx === 0} onClick={() => reorder("lessons" as any, modLessons, lsnIdx, -1)} className="flex h-4 w-4 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25"><ChevronUp className="h-3 w-3" /></button>
+                                          <button type="button" disabled={lsnIdx === modLessons.length - 1} onClick={() => reorder("lessons" as any, modLessons, lsnIdx, 1)} className="flex h-4 w-4 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25"><ChevronDown className="h-3 w-3" /></button>
+                                        </div>
+                                        <span className="w-5 text-center text-xs font-bold text-green-700">{lsnIdx + 1}</span>
+                                        <div className="flex-1 min-w-0">
+                                          <div className="text-sm truncate">{lsn.title}</div>
+                                          <div className="text-xs text-muted-foreground">{lsn.access_tier !== "free" && `[${lsn.access_tier}] `}{!lsn.published && "Rascunho"}</div>
+                                        </div>
+                                        <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => openEdit("lesson", lsn.id)}><Pencil className="h-3 w-3" /></Button>
+                                        <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => quickDelete("lesson", lsn.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+                                      </div>
+                                    ))}
+                                    <Button size="sm" variant="outline" className="mt-1 h-7 w-full text-xs" onClick={() => { setSelectedCat(cat.id); setSelectedMod(mod.id); openCreate("lesson", mod.id, cat.id); }}>
+                                      <Plus className="mr-1 h-3 w-3" />Nova Aula
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                          <Button size="sm" variant="outline" className="mt-1 h-7 w-full text-xs" onClick={() => { setSelectedCat(cat.id); openCreate("module", cat.id); }}>
+                            <Plus className="mr-1 h-3 w-3" />Novo Módulo
+                          </Button>
+                        </div>
+                      )}
                     </div>
-                  ))}
-                  {selectedMod && lessonsForSelected.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma aula.</p>}
-                </div>
-              </Card>
-            </div>
+                  );
+                })}
+              </div>
+            </Card>
           </TabsContent>
 
           <TabsContent value="users" className="mt-6">
