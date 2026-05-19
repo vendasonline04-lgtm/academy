@@ -93,6 +93,7 @@ function AdminPage() {
       mode: "create", kind, parentId, categoryId,
       title: "", tier: "free",
       panda_embed_url: "", description: "", cover_url: null, slug: "", sort_order: sortOrder,
+      unlock_delay_days: 0,
     });
   }, [categories, modules, lessons]);
 
@@ -104,7 +105,8 @@ function AdminPage() {
     } else if (kind === "module") {
       const mod = modules.find((m) => m.id === recordId); if (!mod) return;
       setForm({ mode: "edit", kind: "module", recordId, parentId: mod.category_id, title: mod.title, tier: mod.access_tier,
-        description: mod.description ?? "", cover_url: mod.cover_url, sort_order: mod.sort_order });
+        description: mod.description ?? "", cover_url: mod.cover_url, sort_order: mod.sort_order,
+        unlock_delay_days: mod.unlock_delay_days ?? 0 });
     } else {
       const lsn = lessons.find((l) => l.id === recordId); if (!lsn) return;
       setForm({ mode: "edit", kind: "lesson", recordId, parentId: lsn.module_id ?? undefined, categoryId: lsn.category_id,
@@ -134,6 +136,7 @@ function AdminPage() {
             description: f.description || null, cover_url: f.cover_url ?? null,
             sort_order: f.sort_order ?? modules.filter((m) => m.category_id === f.parentId).length,
             access_tier: f.tier,
+            unlock_delay_days: f.unlock_delay_days ?? 0,
           }).select("id").single();
           if (error) throw error;
           if (data) created = { kind: "module", id: data.id, categoryId: f.parentId };
@@ -163,6 +166,7 @@ function AdminPage() {
             title: f.title, access_tier: f.tier,
             description: f.description || null, cover_url: f.cover_url ?? null,
             sort_order: f.sort_order ?? 0,
+            unlock_delay_days: f.unlock_delay_days ?? 0,
           }).eq("id", f.recordId!);
           if (error) throw error; toast.success("Módulo atualizado!");
         } else {

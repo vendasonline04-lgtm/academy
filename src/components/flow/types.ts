@@ -18,6 +18,7 @@ export type ModuleRow = {
   cover_url: string | null;
   sort_order: number;
   access_tier: Tier;
+  unlock_delay_days: number;
 };
 
 export type Lesson = {
@@ -40,6 +41,7 @@ export type FlowNode = {
   tier: Tier;
   published?: boolean;
   childCount: number;
+  unlockDelayDays?: number;
   x: number;
   y: number;
 };
@@ -61,6 +63,7 @@ export type FormState = {
   cover_url?: string | null;
   sort_order?: number;
   panda_embed_url?: string;
+  unlock_delay_days?: number;
 };
 
 export type CreatedPayload = {

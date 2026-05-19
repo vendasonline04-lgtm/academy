@@ -50,7 +50,7 @@ export function buildLayout(cats: Category[], mods: ModuleRow[], lsns: Lesson[],
       const ml = lsns.filter((l) => l.module_id === mod.id);
       const modId = `mod-${mod.id}`;
       const modPos = saved[modId];
-      nodes.push({ id: modId, kind: "module", label: mod.title, tier: mod.access_tier, childCount: ml.length, x: modPos?.x ?? COL_X[1], y: modPos?.y ?? modY });
+      nodes.push({ id: modId, kind: "module", label: mod.title, tier: mod.access_tier, childCount: ml.length, unlockDelayDays: mod.unlock_delay_days ?? 0, x: modPos?.x ?? COL_X[1], y: modPos?.y ?? modY });
       edges.push({ fromId: `cat-${cat.id}`, toId: `mod-${mod.id}` });
       let lsnY = modY;
       ml.forEach((lsn) => {

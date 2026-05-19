@@ -197,6 +197,12 @@ export function FlowBuilder({
                     {node.kind === "lesson" && (
                       <circle cx={node.x + NODE_W - 10} cy={node.y + NODE_H - 12} r={4.5} fill={node.published ? "#16a34a" : "#dc2626"} opacity={0.85} />
                     )}
+                    {node.kind === "module" && (node.unlockDelayDays ?? 0) > 0 && (
+                      <g>
+                        <rect x={node.x + NODE_W - 38} y={node.y + NODE_H - 21} width={28} height={13} rx={4} fill="#f59e0b20" stroke="#f59e0b55" strokeWidth={0.8} />
+                        <text x={node.x + NODE_W - 24} y={node.y + NODE_H - 12} fontSize={8} textAnchor="middle" fill="#d97706" fontWeight={700} fontFamily="Space Grotesk, sans-serif">⏰7d</text>
+                      </g>
+                    )}
                     {node.kind !== "lesson" && (
                       <text x={node.x + NODE_W - 12} y={node.y + 14} fontSize={9} textAnchor="middle" dominantBaseline="middle" fill={s.accent} fontWeight={800} fontFamily="monospace">{node.childCount}</text>
                     )}

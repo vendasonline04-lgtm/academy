@@ -129,7 +129,7 @@ export function NodeForm({ form, onSave, onClose, onDelete, saving, currentUserI
         </div>
       )}
 
-      <div style={{ marginBottom: 14 }}>
+      <div style={{ marginBottom: local.kind === "module" ? 10 : 14 }}>
         <Label style={{ fontSize: 12, color: "#6b7280" }}>Acesso</Label>
         <div style={{ display: "flex", gap: 5, marginTop: 6 }}>
           {(["free", "basic", "premium"] as Tier[]).map((t) => (
@@ -145,6 +145,41 @@ export function NodeForm({ form, onSave, onClose, onDelete, saving, currentUserI
           ))}
         </div>
       </div>
+
+      {local.kind === "module" && (
+        <div style={{ marginBottom: 14 }}>
+          <button
+            type="button"
+            onClick={() => setLocal({ ...local, unlock_delay_days: (local.unlock_delay_days ?? 0) > 0 ? 0 : 7 })}
+            style={{
+              display: "flex", alignItems: "center", gap: 8, width: "100%",
+              padding: "8px 10px", borderRadius: 8, cursor: "pointer",
+              border: `1.5px solid ${(local.unlock_delay_days ?? 0) > 0 ? "#f59e0b" : "#e5e7eb"}`,
+              background: (local.unlock_delay_days ?? 0) > 0 ? "#fef9ee" : "#f9fafb",
+            }}
+          >
+            <span style={{ fontSize: 15 }}>⏰</span>
+            <div style={{ textAlign: "left", flex: 1 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: (local.unlock_delay_days ?? 0) > 0 ? "#d97706" : "#6b7280" }}>
+                Liberar somente após 7 dias
+              </div>
+              <div style={{ fontSize: 10, color: "#9ca3af", marginTop: 1 }}>
+                {(local.unlock_delay_days ?? 0) > 0 ? "Ativado — aluno acessa no 8º dia após compra" : "Desativado — acesso imediato após compra"}
+              </div>
+            </div>
+            <div style={{
+              width: 32, height: 18, borderRadius: 9, transition: "background 0.2s",
+              background: (local.unlock_delay_days ?? 0) > 0 ? "#f59e0b" : "#d1d5db",
+              position: "relative", flexShrink: 0,
+            }}>
+              <div style={{
+                position: "absolute", top: 2, width: 14, height: 14, borderRadius: "50%", background: "#fff",
+                transition: "left 0.2s", left: (local.unlock_delay_days ?? 0) > 0 ? 16 : 2,
+              }} />
+            </div>
+          </button>
+        </div>
+      )}
 
       <div style={{ display: "flex", gap: 8 }}>
         <Button onClick={() => onSave(local)} disabled={saving || !local.title.trim()}
