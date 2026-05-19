@@ -258,111 +258,123 @@ function ModuloPage() {
           <div className="flex flex-1 overflow-hidden">
             {/* ── Main video area ── */}
             <div className="flex flex-1 flex-col overflow-y-auto">
-              {/* Video player — responsive, never overflows */}
-              <div className="w-full bg-black">
-                <div
-                  style={{ position: "relative", paddingBottom: "39%", height: 0, width: "100%" }}
-                >
-                  {active && !activeLocked && activeVideo ? (
-                    activeVideo.isEmbed ? (
-                    <div
-                      key={active.id}
-                      style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
-                      dangerouslySetInnerHTML={{ __html: activeVideo.raw }}
-                    />
-                    ) : (
-                    <iframe
-                      key={active.id}
-                      src={activeVideo.raw}
-                      title={active.title}
-                      style={{
-                        position: "absolute", top: 0, left: 0,
-                        width: "100%", height: "100%", border: "none",
-                      }}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                      allowFullScreen
-                    />
-                    )
-                  ) : active && !activeLocked ? (
-                    <div
-                      style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
-                      className="flex items-center justify-center bg-muted text-sm text-muted-foreground"
-                    >
-                      Vídeo não configurado.
-                    </div>
-                  ) : active && activeLocked ? (
-                    <div
-                      style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
-                      className="flex flex-col items-center justify-center gap-3 bg-gradient-card"
-                    >
-                      <Lock className="h-10 w-10 text-primary" />
-                      <p className="font-semibold">
-                        Aula {active.access_tier === "premium" ? "Premium" : "Básica"}
+
+              {/* ── Video section com fundo temático ── */}
+              <div className="w-full bg-gradient-to-b from-primary/10 via-primary/5 to-background px-4 pt-5 pb-6">
+                <div className="mx-auto max-w-3xl">
+
+                  {/* "Aula X de Y" acima da barra de progresso */}
+                  {active && (
+                    <div className="mb-3 flex items-center justify-between">
+                      <p className="text-xs font-bold uppercase tracking-widest text-primary">
+                        Aula {lessons.findIndex((l) => l.id === active.id) + 1} de {lessons.length}
                       </p>
-                      <Button
-                        onClick={() => navigate({ to: "/upgrade" })}
-                        className="bg-gradient-primary text-primary-foreground"
-                      >
-                        <Sparkles className="mr-2 h-4 w-4" /> Fazer Upgrade
-                      </Button>
+                      {/* Mini progress bar */}
+                      <div className="flex items-center gap-2">
+                        <div className="h-1.5 w-28 overflow-hidden rounded-full bg-primary/15">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-primary to-violet-400 transition-all duration-500"
+                            style={{ width: `${progressPct}%` }}
+                          />
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {Math.round(progressPct)}%
+                        </span>
+                      </div>
                     </div>
-                  ) : null}
+                  )}
+
+                  {/* Video card centralizado */}
+                  <Card className="overflow-hidden rounded-2xl border border-primary/20 bg-card shadow-lg">
+                    <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, width: "100%" }}>
+                      {active && !activeLocked && activeVideo ? (
+                        activeVideo.isEmbed ? (
+                          <div
+                            key={active.id}
+                            style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
+                            dangerouslySetInnerHTML={{ __html: activeVideo.raw }}
+                          />
+                        ) : (
+                          <iframe
+                            key={active.id}
+                            src={activeVideo.raw}
+                            title={active.title}
+                            style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: "none" }}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                            allowFullScreen
+                          />
+                        )
+                      ) : active && !activeLocked ? (
+                        <div
+                          style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
+                          className="flex items-center justify-center bg-muted text-sm text-muted-foreground"
+                        >
+                          Vídeo não configurado.
+                        </div>
+                      ) : active && activeLocked ? (
+                        <div
+                          style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
+                          className="flex flex-col items-center justify-center gap-3 bg-gradient-card"
+                        >
+                          <Lock className="h-10 w-10 text-primary" />
+                          <p className="font-semibold">Aula {active.access_tier === "premium" ? "Premium" : "Básica"}</p>
+                          <Button onClick={() => navigate({ to: "/upgrade" })} className="bg-gradient-primary text-primary-foreground">
+                            <Sparkles className="mr-2 h-4 w-4" /> Fazer Upgrade
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </Card>
+
+                  {/* Título + botões de ação abaixo do vídeo */}
+                  {active && (
+                    <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+                      <h2 className="text-lg font-bold sm:text-xl">{active.title}</h2>
+                      {!activeLocked && (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            variant={completed.has(active.id) ? "default" : "outline"}
+                            onClick={toggleComplete}
+                            className={completed.has(active.id) ? "bg-gradient-primary text-primary-foreground" : ""}
+                          >
+                            <Check className="mr-1 h-4 w-4" />
+                            {completed.has(active.id) ? "Concluída" : "Marcar concluída"}
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={toggleFavorite}>
+                            <Heart className={`mr-1 h-4 w-4 ${favorites.has(active.id) ? "fill-current text-primary" : ""}`} />
+                            {favorites.has(active.id) ? "Favoritada" : "Favoritar"}
+                          </Button>
+                          {lessons.findIndex((l) => l.id === active.id) < lessons.length - 1 && (
+                            <Button size="sm" onClick={goNext} className="bg-gradient-primary text-primary-foreground">
+                              Próxima aula →
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Lesson info below video */}
+              {/* Descrição + extras */}
               {active && (
-                <div className="p-4 sm:p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-primary mb-1">
-                        Aula {lessons.findIndex((l) => l.id === active.id) + 1} de {lessons.length}
-                      </p>
-                      <h2 className="text-xl font-bold sm:text-2xl">{active.title}</h2>
-                    </div>
-                    {!activeLocked && (
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant={completed.has(active.id) ? "default" : "outline"}
-                          onClick={toggleComplete}
-                          className={completed.has(active.id) ? "bg-gradient-primary text-primary-foreground" : ""}
-                        >
-                          <Check className="mr-1 h-4 w-4" />
-                          {completed.has(active.id) ? "Concluída" : "Marcar concluída"}
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={toggleFavorite}>
-                          <Heart className={`mr-1 h-4 w-4 ${favorites.has(active.id) ? "fill-current text-primary" : ""}`} />
-                          {favorites.has(active.id) ? "Favoritada" : "Favoritar"}
-                        </Button>
-                        {lessons.findIndex((l) => l.id === active.id) < lessons.length - 1 && (
-                          <Button size="sm" onClick={goNext} className="bg-gradient-primary text-primary-foreground">
-                            Próxima aula →
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
+                <div className="mx-auto w-full max-w-3xl px-4 py-4">
                   {active.description && (
                     <p className="mb-4 whitespace-pre-line text-muted-foreground text-sm leading-relaxed">
                       {active.description}
                     </p>
                   )}
-
-                  {/* Progress bar — visible only on mobile (sidebar hidden) */}
+                  {/* Progress — mobile only */}
                   <div className="mb-4 lg:hidden">
                     <Card className="border-border/60 bg-gradient-card p-4">
-                      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                        Progresso do módulo
-                      </p>
+                      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Progresso do módulo</p>
                       <Progress value={progressPct} className="mt-2" />
                       <p className="mt-1.5 text-xs text-muted-foreground">
                         {lessons.filter((l) => completed.has(l.id)).length} de {lessons.length} aulas concluídas
                       </p>
                     </Card>
                   </div>
-
                   {!activeLocked && userId && (
                     <Suspense fallback={null}>
                       <LessonExtras lessonId={active.id} userId={userId} isAdmin={isAdmin} />
@@ -376,13 +388,11 @@ function ModuloPage() {
             <aside
               className={`
                 flex-shrink-0 border-l border-border/60 bg-background
-                overflow-y-auto
-                transition-all duration-300
+                overflow-y-auto transition-all duration-300
                 ${sidebarOpen ? "w-full absolute inset-0 z-20 pt-14" : "hidden"}
                 lg:relative lg:flex lg:w-80 lg:flex-col lg:pt-0
               `}
             >
-              {/* close button mobile */}
               {sidebarOpen && (
                 <button
                   className="absolute top-3 right-3 lg:hidden rounded-full border border-border/60 p-1.5"
@@ -393,11 +403,15 @@ function ModuloPage() {
               )}
 
               <div className="p-4 space-y-4">
+                {/* "Aula X de Y" acima do progresso */}
+                {active && (
+                  <p className="text-xs font-bold uppercase tracking-widest text-primary">
+                    Aula {lessons.findIndex((l) => l.id === active.id) + 1} de {lessons.length}
+                  </p>
+                )}
                 {/* Progress card */}
                 <Card className="border-border/60 bg-gradient-card p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Progresso do módulo
-                  </p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Progresso do módulo</p>
                   <Progress value={progressPct} className="mt-2" />
                   <p className="mt-1.5 text-xs text-muted-foreground">
                     {lessons.filter((l) => completed.has(l.id)).length} de {lessons.length} aulas concluídas
@@ -419,9 +433,7 @@ function ModuloPage() {
                           key={l.id}
                           onClick={() => { setActive(l); setSidebarOpen(false); }}
                           className={`w-full rounded-xl border p-3 text-left transition-all ${
-                            isActive
-                              ? "border-primary bg-primary/5 shadow-soft"
-                              : "border-border/60 bg-card hover:border-primary/40"
+                            isActive ? "border-primary bg-primary/5 shadow-soft" : "border-border/60 bg-card hover:border-primary/40"
                           }`}
                         >
                           <div className="flex items-start gap-3">
@@ -437,22 +449,16 @@ function ModuloPage() {
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-xs font-semibold text-primary">
-                                  Aula {i + 1}
-                                </span>
+                                <span className="text-xs font-semibold text-primary">Aula {i + 1}</span>
                                 {l.access_tier !== "free" && (
                                   <Badge className={`text-[9px] px-1.5 py-0 ${
-                                    l.access_tier === "premium"
-                                      ? "bg-gradient-primary text-primary-foreground"
-                                      : "bg-secondary"
+                                    l.access_tier === "premium" ? "bg-gradient-primary text-primary-foreground" : "bg-secondary"
                                   }`}>
                                     {l.access_tier === "premium" ? "Premium" : "Básico"}
                                   </Badge>
                                 )}
                               </div>
-                              <div className="truncate text-sm font-semibold leading-tight mt-0.5">
-                                {l.title}
-                              </div>
+                              <div className="truncate text-sm font-semibold leading-tight mt-0.5">{l.title}</div>
                               {fmt(l.duration_seconds) && (
                                 <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                                   <Clock className="h-3 w-3" /> {fmt(l.duration_seconds)}
