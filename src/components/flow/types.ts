@@ -41,6 +41,7 @@ export type FlowNode = {
   tier: Tier;
   published?: boolean;
   childCount: number;
+  orderIndex: number;
   unlockDelayDays?: number;
   x: number;
   y: number;

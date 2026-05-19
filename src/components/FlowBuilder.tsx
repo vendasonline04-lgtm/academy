@@ -203,8 +203,12 @@ export function FlowBuilder({
                         <text x={node.x + NODE_W - 24} y={node.y + NODE_H - 12} fontSize={8} textAnchor="middle" fill="#d97706" fontWeight={700} fontFamily="Space Grotesk, sans-serif">⏰7d</text>
                       </g>
                     )}
-                    {node.kind !== "lesson" && (
-                      <text x={node.x + NODE_W - 12} y={node.y + 14} fontSize={9} textAnchor="middle" dominantBaseline="middle" fill={s.accent} fontWeight={800} fontFamily="monospace">{node.childCount}</text>
+                    {/* Número de ordem no canto superior direito */}
+                    <rect x={node.x + NODE_W - 22} y={node.y + 4} width={18} height={16} rx={4} fill={s.accent} opacity={0.15} />
+                    <text x={node.x + NODE_W - 13} y={node.y + 13} fontSize={9} textAnchor="middle" dominantBaseline="middle" fill={s.accent} fontWeight={900} fontFamily="monospace">{node.orderIndex + 1}</text>
+                    {/* Contador de filhos pequeno abaixo do número */}
+                    {node.kind !== "lesson" && node.childCount > 0 && (
+                      <text x={node.x + NODE_W - 13} y={node.y + 26} fontSize={7.5} textAnchor="middle" dominantBaseline="middle" fill={s.accent} opacity={0.5} fontFamily="monospace">{node.childCount}↓</text>
                     )}
                   </g>
 
