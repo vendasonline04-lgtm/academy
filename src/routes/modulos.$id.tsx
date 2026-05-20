@@ -1,5 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useState, useCallback, lazy, Suspense } from "react";
+import { useEffect, useState, useCallback, useRef, lazy, Suspense } from "react";
+
+declare global { interface Window { __pandaEnded?: () => void; } }
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,8 +21,10 @@ type Lesson = {
 };
 type ModuleRow = {
   id: string; title: string; description: string | null;
-  access_tier: Tier; category: { title: string; slug: string } | null;
+  access_tier: Tier; category_id: string | null;
+  category: { title: string; slug: string } | null;
 };
+type NextModule = { id: string; title: string };
 
 function withTimeout<T>(promise: PromiseLike<T>, ms = 4000): Promise<T | null> {
   return new Promise((resolve) => {
@@ -50,7 +54,9 @@ function getSafeVideo(value: string | null | undefined) {
   const responsive = raw
     .replace(/\s+width="\d+"/g, "")
     .replace(/\s+height="\d+"/g, "")
-    .replace(/style="[^"]*"/, 'style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;"');
+    .replace(/style="[^"]*"/, 'style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;"')
+    // Injeta callback onEnded no PandaPlayer
+    .replace(/(onReady\(\)\{[^}]*\})/, '$1,onEnded(){window.__pandaEnded&&window.__pandaEnded();}');
   return { raw: responsive, isEmbed, aspectPct };
 }
 
@@ -77,6 +83,9 @@ function ModuloPage() {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [nextModule, setNextModule] = useState<NextModule | null>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const countdownRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -84,7 +93,7 @@ function ModuloPage() {
       withTimeout(
         supabase
           .from("modules")
-          .select("id, title, description, access_tier, category:categories(title, slug)")
+          .select("id, title, description, access_tier, category_id, category:categories(title, slug)")
           .eq("id", id)
           .maybeSingle(),
       ),
@@ -106,6 +115,19 @@ function ModuloPage() {
     setLessons(nextLessons);
     setActive((current) => nextLessons.find((lesson) => lesson.id === current?.id) ?? nextLessons[0] ?? null);
     setLoading(false);
+
+    // Busca próximo módulo da mesma categoria
+    const catId = (m as any).category_id;
+    if (catId) {
+      withTimeout(
+        supabase.from("modules").select("id, title, sort_order").eq("category_id", catId).order("sort_order"),
+        2000,
+      ).then((res) => {
+        const siblings = res?.data ?? [];
+        const idx = siblings.findIndex((s) => s.id === id);
+        setNextModule(idx >= 0 && idx < siblings.length - 1 ? { id: siblings[idx + 1].id, title: siblings[idx + 1].title } : null);
+      });
+    }
   }, [id]);
 
   useEffect(() => {
@@ -143,6 +165,53 @@ function ModuloPage() {
       setFavorites(new Set((favsResult?.data ?? []).map((f) => f.lesson_id)));
     });
   }, [lessons, userId]);
+
+  // ── Auto-avanço ao terminar o vídeo ──
+  const handleVideoEnd = useCallback(async () => {
+    if (!active || !userId) return;
+    // Marca aula como concluída automaticamente
+    if (!completed.has(active.id)) {
+      await supabase.from("lesson_progress").insert({ user_id: userId, lesson_id: active.id });
+      setCompleted((prev) => new Set(prev).add(active.id));
+      toast.success("Aula concluída! 🎉");
+      const { default: confetti } = await import("canvas-confetti");
+      confetti({ particleCount: 100, spread: 80, origin: { x: 0.5, y: 0.6 }, colors: ["#a78bfa", "#ec4899", "#22d3ee"] });
+    }
+    // Inicia contagem regressiva para próxima aula/módulo
+    const idx = lessons.findIndex((l) => l.id === active.id);
+    const hasNext = idx < lessons.length - 1 || !!nextModule;
+    if (hasNext) setCountdown(5);
+  }, [active, userId, completed, lessons, nextModule]);
+
+  // Contagem regressiva
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown === 0) {
+      const idx = lessons.findIndex((l) => l.id === active?.id);
+      if (idx < lessons.length - 1) {
+        setActive(lessons[idx + 1]);
+      } else if (nextModule) {
+        navigate({ to: "/modulos/$id", params: { id: nextModule.id } });
+      }
+      setCountdown(null);
+      return;
+    }
+    const t = setTimeout(() => setCountdown((c) => (c ?? 1) - 1), 1000);
+    return () => clearTimeout(t);
+  }, [countdown, lessons, active, nextModule, navigate]);
+
+  // Listener Panda (postMessage) + callback global
+  useEffect(() => {
+    window.__pandaEnded = () => handleVideoEnd();
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data;
+      if (d === "ended" || d?.event === "ended" || d?.name === "ended" || d?.type === "ended") {
+        handleVideoEnd();
+      }
+    };
+    window.addEventListener("message", onMsg);
+    return () => { delete window.__pandaEnded; window.removeEventListener("message", onMsg); };
+  }, [handleVideoEnd]);
 
   const toggleComplete = async () => {
     if (!active || !userId) return;
@@ -293,7 +362,30 @@ function ModuloPage() {
                   )}
 
                   {/* Video card centralizado */}
-                  <Card className="overflow-hidden rounded-2xl border border-primary/20 bg-zinc-950 p-0 shadow-lg">
+                  <Card className="overflow-hidden rounded-2xl border border-primary/20 bg-zinc-950 p-0 shadow-lg" style={{ position: "relative" }}>
+                    {/* Overlay de contagem regressiva */}
+                    {countdown !== null && (
+                      <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/85 rounded-2xl">
+                        <p className="text-sm font-semibold text-white/70 mb-1">
+                          {lessons.findIndex((l) => l.id === active?.id) < lessons.length - 1
+                            ? "Próxima aula em"
+                            : nextModule
+                              ? `Próximo módulo: ${nextModule.title}`
+                              : "Módulo concluído!"}
+                        </p>
+                        {(lessons.findIndex((l) => l.id === active?.id) < lessons.length - 1 || nextModule) && (
+                          <div className="text-7xl font-black text-primary my-3">{countdown}</div>
+                        )}
+                        <div className="flex gap-3 mt-2">
+                          <Button onClick={() => setCountdown(0)} className="bg-gradient-primary text-primary-foreground">
+                            Avançar agora →
+                          </Button>
+                          <Button variant="outline" className="border-white/30 text-white hover:bg-white/10" onClick={() => setCountdown(null)}>
+                            Cancelar
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                     <div style={{ position: "relative", paddingBottom: `${activeVideo?.aspectPct ?? 56.25}%`, height: 0, width: "100%" }}>
                       {active && !activeLocked && activeVideo ? (
                         activeVideo.isEmbed ? (
