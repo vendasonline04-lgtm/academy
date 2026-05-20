@@ -51,12 +51,14 @@ function getSafeVideo(value: string | null | undefined) {
   const h = raw.match(/height="(\d+)"/)?.[1];
   const aspectPct = w && h ? (parseInt(h) / parseInt(w)) * 100 : 56.25;
   // Remove dimensões fixas e força o iframe a preencher o container
-  const responsive = raw
+  let responsive = raw
     .replace(/\s+width="\d+"/g, "")
     .replace(/\s+height="\d+"/g, "")
-    .replace(/style="[^"]*"/, 'style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;"')
-    // Injeta callback onEnded no PandaPlayer
-    .replace(/(onReady\(\)\{[^}]*\})/, '$1,onEnded(){window.__pandaEnded&&window.__pandaEnded();}');
+    .replace(/style="[^"]*"/, 'style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;"');
+  // Injeta onEnded no PandaPlayer: encontra o fechamento ;}} antes de })
+  // Padrão: ...onReady(){...};}} → adiciona ,onEnded(){...} antes do fechamento
+  responsive = responsive.replace(/;\}\}\)/, ';},onEnded(){window.__pandaEnded&&window.__pandaEnded();}})')
+    || responsive.replace(/onReady\(\)\{[^\}]*\}/, (m) => m + ',onEnded(){window.__pandaEnded&&window.__pandaEnded();}');
   return { raw: responsive, isEmbed, aspectPct };
 }
 
@@ -84,8 +86,6 @@ function ModuloPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [nextModule, setNextModule] = useState<NextModule | null>(null);
-  const [countdown, setCountdown] = useState<number | null>(null);
-  const countdownRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -166,10 +166,21 @@ function ModuloPage() {
     });
   }, [lessons, userId]);
 
-  // ── Auto-avanço ao terminar o vídeo ──
+  // ── Auto-avanço ──
+  const autoAdvance = useCallback((currentLessonId: string) => {
+    const idx = lessons.findIndex((l) => l.id === currentLessonId);
+    if (idx < lessons.length - 1) {
+      // Próxima aula no mesmo módulo
+      setTimeout(() => setActive(lessons[idx + 1]), 800);
+    } else if (nextModule) {
+      // Próximo módulo
+      toast("Módulo concluído! Indo para o próximo...", { duration: 2000 });
+      setTimeout(() => navigate({ to: "/modulos/$id", params: { id: nextModule.id } }), 2000);
+    }
+  }, [lessons, nextModule, navigate]);
+
   const handleVideoEnd = useCallback(async () => {
     if (!active || !userId) return;
-    // Marca aula como concluída automaticamente
     if (!completed.has(active.id)) {
       await supabase.from("lesson_progress").insert({ user_id: userId, lesson_id: active.id });
       setCompleted((prev) => new Set(prev).add(active.id));
@@ -177,37 +188,15 @@ function ModuloPage() {
       const { default: confetti } = await import("canvas-confetti");
       confetti({ particleCount: 100, spread: 80, origin: { x: 0.5, y: 0.6 }, colors: ["#a78bfa", "#ec4899", "#22d3ee"] });
     }
-    // Inicia contagem regressiva para próxima aula/módulo
-    const idx = lessons.findIndex((l) => l.id === active.id);
-    const hasNext = idx < lessons.length - 1 || !!nextModule;
-    if (hasNext) setCountdown(5);
-  }, [active, userId, completed, lessons, nextModule]);
+    autoAdvance(active.id);
+  }, [active, userId, completed, autoAdvance]);
 
-  // Contagem regressiva
-  useEffect(() => {
-    if (countdown === null) return;
-    if (countdown === 0) {
-      const idx = lessons.findIndex((l) => l.id === active?.id);
-      if (idx < lessons.length - 1) {
-        setActive(lessons[idx + 1]);
-      } else if (nextModule) {
-        navigate({ to: "/modulos/$id", params: { id: nextModule.id } });
-      }
-      setCountdown(null);
-      return;
-    }
-    const t = setTimeout(() => setCountdown((c) => (c ?? 1) - 1), 1000);
-    return () => clearTimeout(t);
-  }, [countdown, lessons, active, nextModule, navigate]);
-
-  // Listener Panda (postMessage) + callback global
+  // Listener Panda (postMessage + callback global)
   useEffect(() => {
     window.__pandaEnded = () => handleVideoEnd();
     const onMsg = (e: MessageEvent) => {
       const d = e.data;
-      if (d === "ended" || d?.event === "ended" || d?.name === "ended" || d?.type === "ended") {
-        handleVideoEnd();
-      }
+      if (d === "ended" || d?.event === "ended" || d?.name === "ended" || d?.type === "ended") handleVideoEnd();
     };
     window.addEventListener("message", onMsg);
     return () => { delete window.__pandaEnded; window.removeEventListener("message", onMsg); };
@@ -216,18 +205,18 @@ function ModuloPage() {
   const toggleComplete = async () => {
     if (!active || !userId) return;
     if (completed.has(active.id)) {
+      // Desmarcar
       await supabase.from("lesson_progress").delete().eq("user_id", userId).eq("lesson_id", active.id);
       const next = new Set(completed); next.delete(active.id); setCompleted(next);
     } else {
-      await supabase.from("lesson_progress").insert({ user_id: userId, lesson_id: active.id });
-      setCompleted(new Set(completed).add(active.id));
+      // Marcar concluída + auto-avanço
+      const lessonId = active.id;
+      await supabase.from("lesson_progress").insert({ user_id: userId, lesson_id: lessonId });
+      setCompleted(new Set(completed).add(lessonId));
       toast.success("Aula concluída! 🎉");
       const { default: confetti } = await import("canvas-confetti");
-      const burst = (origin: { x: number; y: number }) =>
-        confetti({ particleCount: 80, spread: 75, startVelocity: 45, origin, colors: ["#a78bfa", "#ec4899", "#22d3ee", "#f59e0b"] });
-      burst({ x: 0.2, y: 0.7 });
-      burst({ x: 0.8, y: 0.7 });
-      setTimeout(() => confetti({ particleCount: 120, spread: 100, origin: { y: 0.6 } }), 200);
+      confetti({ particleCount: 100, spread: 80, origin: { x: 0.5, y: 0.6 }, colors: ["#a78bfa", "#ec4899", "#22d3ee"] });
+      autoAdvance(lessonId);
     }
   };
 
@@ -362,30 +351,7 @@ function ModuloPage() {
                   )}
 
                   {/* Video card centralizado */}
-                  <Card className="overflow-hidden rounded-2xl border border-primary/20 bg-zinc-950 p-0 shadow-lg" style={{ position: "relative" }}>
-                    {/* Overlay de contagem regressiva */}
-                    {countdown !== null && (
-                      <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/85 rounded-2xl">
-                        <p className="text-sm font-semibold text-white/70 mb-1">
-                          {lessons.findIndex((l) => l.id === active?.id) < lessons.length - 1
-                            ? "Próxima aula em"
-                            : nextModule
-                              ? `Próximo módulo: ${nextModule.title}`
-                              : "Módulo concluído!"}
-                        </p>
-                        {(lessons.findIndex((l) => l.id === active?.id) < lessons.length - 1 || nextModule) && (
-                          <div className="text-7xl font-black text-primary my-3">{countdown}</div>
-                        )}
-                        <div className="flex gap-3 mt-2">
-                          <Button onClick={() => setCountdown(0)} className="bg-gradient-primary text-primary-foreground">
-                            Avançar agora →
-                          </Button>
-                          <Button variant="outline" className="border-white/30 text-white hover:bg-white/10" onClick={() => setCountdown(null)}>
-                            Cancelar
-                          </Button>
-                        </div>
-                      </div>
-                    )}
+                  <Card className="overflow-hidden rounded-2xl border border-primary/20 bg-zinc-950 p-0 shadow-lg">
                     <div style={{ position: "relative", paddingBottom: `${activeVideo?.aspectPct ?? 56.25}%`, height: 0, width: "100%" }}>
                       {active && !activeLocked && activeVideo ? (
                         activeVideo.isEmbed ? (
