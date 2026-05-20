@@ -132,7 +132,6 @@ export function LessonExtras({ lessonId, userId, isAdmin, hideIfEmpty = false, l
                 <p className="flex-1 whitespace-pre-line text-sm">{n.body}</p>
                 {isAdmin && <Button size="icon" variant="ghost" onClick={() => removeNote(n.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>}
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">{new Date(n.created_at).toLocaleString("pt-BR")}</p>
             </div>
           ))}
     </div>
