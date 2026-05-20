@@ -332,21 +332,12 @@ function ModuloPage() {
               <div className="w-full bg-gradient-to-b from-primary/10 via-primary/5 to-background px-4 pt-5 pb-6">
                 <div className="mx-auto max-w-3xl">
 
-                  {/* "Aula X de Y" acima da barra de progresso */}
+                  {/* "Aula X de Y" acima do vídeo */}
                   {active && (
-                    <div className="mb-3 flex items-center justify-between">
+                    <div className="mb-3">
                       <p className="text-xs font-bold uppercase tracking-widest text-primary">
                         Aula {lessons.findIndex((l) => l.id === active.id) + 1} de {lessons.length}
                       </p>
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-28 overflow-hidden rounded-full bg-primary/15">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-primary to-violet-400 transition-all duration-500"
-                            style={{ width: `${progressPct}%` }}
-                          />
-                        </div>
-                        <span className="text-xs text-muted-foreground">{Math.round(progressPct)}%</span>
-                      </div>
                     </div>
                   )}
 
@@ -436,9 +427,12 @@ function ModuloPage() {
                     <Card className="border-border/60 bg-gradient-card p-4">
                       <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Progresso do módulo</p>
                       <Progress value={progressPct} className="mt-2" />
-                      <p className="mt-1.5 text-xs text-muted-foreground">
-                        {lessons.filter((l) => completed.has(l.id)).length} de {lessons.length} aulas concluídas
-                      </p>
+                      <div className="mt-1.5 flex items-center justify-between">
+                        <p className="text-xs text-muted-foreground">
+                          {lessons.filter((l) => completed.has(l.id)).length} de {lessons.length} aulas concluídas
+                        </p>
+                        <p className="text-xs font-bold text-primary">{Math.round(progressPct)}%</p>
+                      </div>
                     </Card>
                   </div>
                   {!activeLocked && userId && (
@@ -479,9 +473,12 @@ function ModuloPage() {
                 <Card className="border-border/60 bg-gradient-card p-4">
                   <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Progresso do módulo</p>
                   <Progress value={progressPct} className="mt-2" />
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    {lessons.filter((l) => completed.has(l.id)).length} de {lessons.length} aulas concluídas
-                  </p>
+                  <div className="mt-1.5 flex items-center justify-between">
+                    <p className="text-xs text-muted-foreground">
+                      {lessons.filter((l) => completed.has(l.id)).length} de {lessons.length} aulas concluídas
+                    </p>
+                    <p className="text-xs font-bold text-primary">{Math.round(progressPct)}%</p>
+                  </div>
                 </Card>
 
                 {/* Lesson list */}
