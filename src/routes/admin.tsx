@@ -8,11 +8,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SiteHeader } from "@/components/SiteHeader";
-import { Plus, Trash2, Pencil, X, Save, Users, GitBranch, ChevronUp, ChevronDown } from "lucide-react";
+import { Plus, Trash2, Pencil, X, Save, Users, GitBranch, ChevronUp, ChevronDown, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import type { Tier, Category, ModuleRow, Lesson, FormState, CreatedPayload } from "@/components/flow/types";
 import { slugify } from "@/components/flow/helpers";
 import { NodeForm } from "@/components/flow/NodeForm";
+import { SurveyAdmin } from "@/components/admin/SurveyAdmin";
 const FlowBuilder = lazy(() => import("@/components/FlowBuilder").then((m) => ({ default: m.FlowBuilder })));
 
 type Subscription = { id: string; user_id: string; tier: Tier; status: string; expires_at: string | null };
@@ -282,6 +283,7 @@ function AdminPage() {
           <TabsList>
             <TabsTrigger value="content">Conteúdo</TabsTrigger>
             <TabsTrigger value="users"><Users className="mr-2 h-4 w-4" />Assinaturas</TabsTrigger>
+            <TabsTrigger value="surveys"><ClipboardList className="mr-2 h-4 w-4" />Pesquisas</TabsTrigger>
             <TabsTrigger value="flow"><GitBranch className="mr-2 h-4 w-4" />Visualização</TabsTrigger>
           </TabsList>
 
@@ -453,6 +455,13 @@ function AdminPage() {
                 {subs.length === 0 && <p className="text-sm text-muted-foreground">Nenhum aluno com assinatura paga ainda.</p>}
               </div>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="surveys" className="mt-6">
+            <SurveyAdmin
+              lessons={lessons.map((l) => ({ id: l.id, title: l.title }))}
+              profiles={profiles}
+            />
           </TabsContent>
 
           <TabsContent value="flow" className="mt-6">

@@ -12,6 +12,7 @@ import { ArrowLeft, PlayCircle, Clock, Check, Heart, Lock, Sparkles, Menu, X } f
 import { useUserTier } from "@/hooks/useUserTier";
 import { tierAllows, type Tier } from "@/lib/tier";
 import { toast } from "sonner";
+import { SurveyForm } from "@/components/SurveyForm";
 const LessonExtras = lazy(() => import("@/components/LessonExtras").then((m) => ({ default: m.LessonExtras })));
 
 type Lesson = {
@@ -86,6 +87,7 @@ function ModuloPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [nextModule, setNextModule] = useState<NextModule | null>(null);
+  const [activeSurveyId, setActiveSurveyId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -165,6 +167,15 @@ function ModuloPage() {
       setFavorites(new Set((favsResult?.data ?? []).map((f) => f.lesson_id)));
     });
   }, [lessons, userId]);
+
+  // Carrega pesquisa vinculada à aula ativa
+  useEffect(() => {
+    if (!active?.id) { setActiveSurveyId(null); return; }
+    void withTimeout(
+      supabase.from("surveys").select("id").eq("lesson_id", active.id).eq("is_active", true).maybeSingle(),
+      2000,
+    ).then((res) => setActiveSurveyId((res?.data as any)?.id ?? null));
+  }, [active?.id]);
 
   // ── Auto-avanço ──
   const autoAdvance = useCallback((currentLessonId: string) => {
@@ -439,6 +450,11 @@ function ModuloPage() {
                     <Suspense fallback={null}>
                       <LessonExtras lessonId={active.id} userId={userId} isAdmin={isAdmin} hideIfEmpty />
                     </Suspense>
+                  )}
+                  {!activeLocked && userId && activeSurveyId && (
+                    <div className="mt-4">
+                      <SurveyForm surveyId={activeSurveyId} lessonId={active.id} userId={userId} />
+                    </div>
                   )}
                 </div>
               )}
